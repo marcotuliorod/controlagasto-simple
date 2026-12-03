@@ -2,12 +2,19 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export interface Insight {
-  type: "positive" | "warning" | "tip";
+  // "info" é o tipo que o cálculo local usa (services/ai, FinancialInsights).
+  type: "positive" | "warning" | "tip" | "info";
   message: string;
 }
 
 export interface InsightsResponse {
   insights: Insight[];
+  /**
+   * true quando os insights vieram do cálculo local, e não da IA (o modelo
+   * falhou ou não respondeu nada aproveitável). Ausente em respostas de uma
+   * versão antiga da edge function: tratar como false.
+   */
+  fallback?: boolean;
   context?: Record<string, unknown>;
 }
 

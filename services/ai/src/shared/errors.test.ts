@@ -9,8 +9,18 @@ describe("AIError.fromHttpStatus", () => {
     expect(error.httpStatus).toBe(429);
   });
 
-  it("trata 5xx como transitório e re-tentável", () => {
-    for (const status of [500, 502, 503]) {
+  it("trata 503 como sobrecarga do provedor: re-tentável, devolvido como 503", () => {
+    const error = AIError.fromHttpStatus(503, "The model is overloaded");
+    expect(error.kind).toBe("overloaded");
+    expect(error.retryable).toBe(true);
+    expect(error.httpStatus).toBe(503);
+    expect(error.publicMessage).toMatch(/alta demanda/);
+    // Não pode ser a mesma mensagem do 429: são causas diferentes.
+    expect(error.publicMessage).not.toBe(AIError.fromHttpStatus(429).publicMessage);
+  });
+
+  it("trata os demais 5xx como transitório e re-tentável", () => {
+    for (const status of [500, 502, 504]) {
       const error = AIError.fromHttpStatus(status);
       expect(error.kind).toBe("provider_error");
       expect(error.retryable).toBe(true);
@@ -44,6 +54,7 @@ describe("mensagem pública", () => {
       AIError.fromHttpStatus(402, "Créditos esgotados. Adicione em Settings -> Workspace"),
       AIError.fromHttpStatus(404, "model gemini-2.5-flash no longer available"),
       AIError.fromHttpStatus(500, "GEMINI_API_KEY inválida"),
+      AIError.fromHttpStatus(503, "gemini-3.5-flash is overloaded"),
       new AIError("timeout"),
       new AIError("unsupported"),
       new AIError("invalid_response"),

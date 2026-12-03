@@ -5,6 +5,7 @@
  * Trocar de provedor é mudar AI_PROVIDER — nenhum arquivo de domain/ muda.
  */
 import { createGeminiProvider } from "./providers/gemini.ts";
+import { createFallbackProvider } from "./providers/fallback.ts";
 import type { LLMProvider } from "./providers/types.ts";
 import { createKeyResolver, jwksUrlFor, type KeyResolver } from "./http/auth.ts";
 
@@ -36,11 +37,23 @@ function buildProvider(): LLMProvider {
   const kind = process.env["AI_PROVIDER"] ?? "gemini";
 
   switch (kind) {
-    case "gemini":
-      return createGeminiProvider({
-        apiKey: required("GEMINI_API_KEY"),
+    case "gemini": {
+      const apiKey = required("GEMINI_API_KEY");
+      const primary = createGeminiProvider({
+        apiKey,
         ...(process.env["AI_MODEL"] && { model: process.env["AI_MODEL"] }),
       });
+
+      // Modelo reserva, opcional: mesmo fornecedor e mesma chave, outro modelo.
+      // Usado só quando o principal responde 429/503/5xx (ver fallback.ts).
+      const fallbackModel = process.env["AI_FALLBACK_MODEL"]?.trim();
+      if (!fallbackModel) return primary;
+
+      return createFallbackProvider(
+        primary,
+        createGeminiProvider({ apiKey, model: fallbackModel }),
+      );
+    }
     default:
       // Falha no boot, não na primeira requisição do usuário.
       throw new Error(`AI_PROVIDER desconhecido: "${kind}". Suportados: gemini.`);

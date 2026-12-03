@@ -29,6 +29,7 @@ Nenhum arquivo em `domain/` importa de `providers/` além de `providers/types.ts
 | `GEMINI_API_KEY` | sim (com `AI_PROVIDER=gemini`) | — | Chave do provedor. **Nunca** vai ao browser |
 | `AI_PROVIDER` | não | `gemini` | Adapter a usar |
 | `AI_MODEL` | não | `gemini-3.5-flash` | Sobrescreve o modelo |
+| `AI_FALLBACK_MODEL` | não | — | Modelo reserva, mesma chave. Só é chamado quando o principal responde 429, 503 ou outro 5xx (ver `providers/fallback.ts`). Vazio = sem reserva |
 | `PORT` | não | `8787` | Porta HTTP |
 | `ALLOWED_ORIGINS` | não | `http://localhost:8080` | Origens de CORS, separadas por vírgula |
 
