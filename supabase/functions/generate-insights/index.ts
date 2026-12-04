@@ -146,7 +146,7 @@ serve(async (req) => {
     // falhe — o mesmo comportamento que existia aqui, só que testado.
     // O payload vai com números; `context` segue com strings formatadas para
     // não alterar o contrato que o frontend já consome.
-    const { insights: generated } = await callAIService<{ insights: unknown[]; fallback: boolean }>(
+    const { insights: generated, fallback } = await callAIService<{ insights: unknown[]; fallback: boolean }>(
       '/v1/insights',
       {
         currentMonth,
@@ -166,7 +166,10 @@ serve(async (req) => {
       bearerToken(authHeader),
     );
 
-    const insights = { insights: generated };
+    // `fallback` = os insights vieram do cálculo local, porque o modelo falhou
+    // ou não respondeu nada aproveitável. O app avisa o usuário em vez de
+    // apresentar isso como resposta da IA.
+    const insights = { insights: generated, fallback: fallback === true };
 
     return new Response(
       JSON.stringify({ success: true, ...insights, context }),

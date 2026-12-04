@@ -389,6 +389,21 @@ modelo que a chave enxergue), mensagem distinta para 503 e aviso quando o insigh
 cálculo local. Tudo em `services/ai` exige reimplantar na VPS. Faturamento no Google é
 decisão do usuário.
 
+**Mitigação no código (03/12/2026, branch `claude/project-thread-8nj2ai`):**
+- **Modelo reserva:** `providers/fallback.ts` embrulha o principal quando
+  `AI_FALLBACK_MODEL` está definido (mesma chave, outro modelo). Cai no reserva
+  só em 429/503/5xx; timeout, chave/modelo inválido e cota esgotada sobem
+  direto, para não mascarar erro de operador. Vazio = comportamento antigo.
+  Cada troca loga `ai_fallback` no container.
+- **503 tem mensagem própria:** novo tipo `overloaded` ("O serviço de IA está
+  com alta demanda agora…"), distinto do 429. Continua re-tentável.
+- **Insight do cálculo local é avisado:** `generate-insights` repassa
+  `fallback`, e o `InsightsCard` troca o selo "IA" por "Automático" com uma
+  linha explicando. Resposta sem o campo (function antiga) segue como "IA".
+- **Para valer em produção:** reimplantar o `services/ai` na VPS com
+  `AI_FALLBACK_MODEL` no `.env` (o `.env.example` traz o `curl` que lista os
+  modelos da chave) e `npx supabase functions deploy generate-insights`.
+
 ## Recently shipped
 - **Extrato e fatura do Nubank passaram a ser lidos por regra, sem IA.** Um
   registro de layouts (`_shared/statementLayouts.ts`) casa por assinatura do

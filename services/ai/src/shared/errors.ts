@@ -22,6 +22,13 @@ export type AIErrorKind =
    * API real, quando o modelo configurado devolveu 404 "no longer available").
    */
   | "misconfigured"
+  /**
+   * Provedor sem capacidade no momento (HTTP 503, "model is overloaded").
+   * Separado de provider_error porque a mensagem ao usuário é outra: não é
+   * falha nossa nem dele, é demanda alta do lado do provedor, e o certo é
+   * esperar alguns minutos (ou cair no modelo reserva, se houver).
+   */
+  | "overloaded"
   | "provider_error";
 
 const PUBLIC_MESSAGES: Record<AIErrorKind, string> = {
@@ -33,6 +40,7 @@ const PUBLIC_MESSAGES: Record<AIErrorKind, string> = {
   // Não expõe que a culpa é de configuração — isso é problema do operador,
   // e o log do servidor carrega o detalhe.
   misconfigured: "O serviço de IA está indisponível no momento.",
+  overloaded: "O serviço de IA está com alta demanda agora. Tente de novo em alguns minutos.",
   provider_error: "O serviço de IA falhou. Tente novamente.",
 };
 
@@ -53,7 +61,11 @@ export class AIError extends Error {
     this.name = "AIError";
     this.kind = kind;
     this.publicMessage = PUBLIC_MESSAGES[kind];
-    this.retryable = kind === "rate_limited" || kind === "timeout" || kind === "provider_error";
+    this.retryable =
+      kind === "rate_limited" ||
+      kind === "timeout" ||
+      kind === "overloaded" ||
+      kind === "provider_error";
   }
 
   /**
@@ -71,6 +83,7 @@ export class AIError extends Error {
     if (status === 400 || status === 401 || status === 403 || status === 404) {
       return new AIError("misconfigured", detail ?? `HTTP ${status}`);
     }
+    if (status === 503) return new AIError("overloaded", detail ?? "HTTP 503");
     return new AIError("provider_error", detail ?? `HTTP ${status}`);
   }
 
@@ -81,6 +94,7 @@ export class AIError extends Error {
         return 429;
       case "quota_exceeded":
       case "misconfigured":
+      case "overloaded":
         return 503;
       case "timeout":
         return 504;

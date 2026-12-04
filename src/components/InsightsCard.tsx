@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/card";
 import { Markdown } from "@/components/Markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Lightbulb, AlertCircle, CheckCircle2, TrendingUp, RefreshCw } from "lucide-react";
+import { Lightbulb, AlertCircle, CheckCircle2, TrendingUp, RefreshCw, Info } from "lucide-react";
 import { useInsights, Insight } from "@/hooks/useInsights";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -14,6 +14,9 @@ const getInsightIcon = (type: Insight["type"]) => {
       return <AlertCircle className="w-5 h-5 text-warning" />;
     case "tip":
       return <Lightbulb className="w-5 h-5 text-info" />;
+    default:
+      // "info" (cálculo local) e qualquer tipo novo: ícone neutro, em vez de nada.
+      return <Info className="w-5 h-5 text-muted-foreground" />;
   }
 };
 
@@ -74,6 +77,8 @@ export function InsightsCard() {
     );
   }
 
+  const isLocal = data?.fallback === true;
+
   if (!data?.insights || data.insights.length === 0) {
     return (
       <Card className="p-6 shadow-card">
@@ -94,12 +99,13 @@ export function InsightsCard() {
         <TrendingUp className="w-5 h-5 text-accent" />
         <h2 className="text-xl font-semibold">Insights Personalizados</h2>
         <Badge variant="outline" className="ml-auto">
-          IA
+          {isLocal ? "Automático" : "IA"}
         </Badge>
         <Button
           variant="ghost"
           size="sm"
           onClick={() => refetch()}
+          aria-label="Atualizar insights"
           disabled={isLoading}
           className="ml-2"
         >
@@ -109,6 +115,12 @@ export function InsightsCard() {
       {lastUpdate && (
         <p className="text-xs text-muted-foreground mb-3">
           Atualizado em {lastUpdate}
+        </p>
+      )}
+      {isLocal && (
+        <p role="status" className="text-xs text-muted-foreground mb-3">
+          A IA não respondeu agora. Estes números foram calculados direto dos seus
+          gastos. Atualize daqui a alguns minutos para ver a análise completa.
         </p>
       )}
       <div className="space-y-4">
