@@ -114,15 +114,15 @@ export default function Settings() {
                   <p className="text-xs font-semibold text-muted-foreground">Você receberá notificações sobre:</p>
                   <ul className="text-xs text-muted-foreground space-y-1">
                     <li className="flex items-center gap-2">
-                      <Check className="h-3 w-3 text-green-500" />
+                      <Check className="h-3 w-3 text-success" />
                       <span>Alerta ao atingir 80% da meta mensal</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <Check className="h-3 w-3 text-green-500" />
+                      <Check className="h-3 w-3 text-success" />
                       <span>Alerta ao atingir 100% da meta</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <Check className="h-3 w-3 text-green-500" />
+                      <Check className="h-3 w-3 text-success" />
                       <span>Parabéns quando economizar 20%+ do orçamento</span>
                     </li>
                   </ul>
@@ -143,7 +143,7 @@ export default function Settings() {
           {import.meta.env.DEV && (
             <div className="pt-2 mt-2 border-t">
               <p className="text-xs text-muted-foreground">
-                Service Worker: <span className={swStatus === 'active' ? 'text-green-500' : swStatus === 'error' ? 'text-red-500' : ''}>{swStatus}</span>
+                Service Worker: <span className={swStatus === 'active' ? 'text-success' : swStatus === 'error' ? 'text-destructive' : ''}>{swStatus}</span>
               </p>
             </div>
           )}
@@ -191,7 +191,7 @@ export default function Settings() {
                   {isStandalone ? (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                       <span className="flex items-center gap-2">
-                        <span className="h-2 w-2 rounded-full bg-green-500" />
+                        <span className="h-2 w-2 rounded-full bg-success" />
                         App já está instalado
                       </span>
                     </div>
@@ -247,23 +247,23 @@ export default function Settings() {
                       <p className="font-semibold">🔧 Debug Info (Dev Only):</p>
                       <div className="grid grid-cols-2 gap-1">
                         <p>• SW Ready:</p>
-                        <p className={diagnostics.swReady ? 'text-green-500' : 'text-red-500'}>
+                        <p className={diagnostics.swReady ? 'text-success' : 'text-destructive'}>
                           {diagnostics.swReady ? '✓ Sim' : '✗ Não'}
                         </p>
                         <p>• Manifest:</p>
-                        <p className={diagnostics.manifestDetected ? 'text-green-500' : 'text-red-500'}>
+                        <p className={diagnostics.manifestDetected ? 'text-success' : 'text-destructive'}>
                           {diagnostics.manifestDetected ? '✓ Sim' : '✗ Não'}
                         </p>
                         <p>• Can Install:</p>
-                        <p className={canInstall ? 'text-green-500' : 'text-red-500'}>
+                        <p className={canInstall ? 'text-success' : 'text-destructive'}>
                           {canInstall ? '✓ Sim' : '✗ Não'}
                         </p>
                         <p>• Standalone:</p>
-                        <p className={isStandalone ? 'text-green-500' : 'text-muted-foreground'}>
+                        <p className={isStandalone ? 'text-success' : 'text-muted-foreground'}>
                           {isStandalone ? '✓ Sim' : '- Não'}
                         </p>
                         <p>• iOS:</p>
-                        <p className={isIOS ? 'text-blue-500' : 'text-muted-foreground'}>
+                        <p className={isIOS ? 'text-info' : 'text-muted-foreground'}>
                           {isIOS ? '✓ Sim' : '- Não'}
                         </p>
                       </div>

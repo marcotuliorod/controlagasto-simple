@@ -66,34 +66,34 @@ export const FinancialHealthScore = () => {
       value: score.budget_adherence_score,
       max: 40,
       icon: Target,
-      color: "bg-blue-500",
+      color: "bg-info",
     },
     {
       label: "Quiz",
       value: score.quiz_performance_score,
       max: 20,
       icon: Brain,
-      color: "bg-purple-500",
+      color: "bg-chart-4",
     },
     {
       label: "Consistência",
       value: score.consistency_score,
       max: 20,
       icon: Calendar,
-      color: "bg-green-500",
+      color: "bg-success",
     },
     {
       label: "Economia",
       value: score.savings_score,
       max: 20,
       icon: Sparkles,
-      color: "bg-yellow-500",
+      color: "bg-warning",
     },
   ];
 
   return (
     <Card className="overflow-hidden border-2">
-      <CardHeader className="bg-gradient-to-br from-primary/5 to-primary/10">
+      <CardHeader>
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">

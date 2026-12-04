@@ -16,7 +16,8 @@ describe("Card", () => {
     const el = container.firstElementChild as HTMLElement;
 
     expect(el.classList.contains("glass")).toBe(true);
-    // bg-card + border continuam: fora de [data-visual="vidro"] o card é o de sempre.
+    // bg-card + border continuam: são o fallback opaco quando o vidro é desligado
+    // (sem backdrop-filter, menos transparência ou mais contraste no sistema).
     expect(el.classList.contains("bg-card")).toBe(true);
     expect(el.classList.contains("border")).toBe(true);
   });

@@ -87,9 +87,9 @@ export function ImportPreviewTable({
   const getConfidenceIcon = (confidence: 'high' | 'medium' | 'low') => {
     switch (confidence) {
       case 'high':
-        return <CheckCircle2 className="h-4 w-4 text-green-500" />;
+        return <CheckCircle2 className="h-4 w-4 text-success" />;
       case 'medium':
-        return <HelpCircle className="h-4 w-4 text-yellow-500" />;
+        return <HelpCircle className="h-4 w-4 text-warning" />;
       case 'low':
         return <HelpCircle className="h-4 w-4 text-muted-foreground" />;
     }
@@ -151,7 +151,7 @@ export function ImportPreviewTable({
               {transactions.map((tx, index) => (
                 <TableRow
                   key={index}
-                  className={tx.isDuplicate ? 'bg-yellow-50 dark:bg-yellow-950/20' : ''}
+                  className={tx.isDuplicate ? 'bg-warning/10 dark:bg-warning/[0.14]' : ''}
                 >
                   <TableCell>
                     <Checkbox
@@ -186,7 +186,7 @@ export function ImportPreviewTable({
                           <p className="text-xs text-muted-foreground truncate">{tx.description}</p>
                         )}
                         {tx.isDuplicate && (
-                          <div className="flex items-center gap-1 mt-1 text-yellow-600 dark:text-yellow-400">
+                          <div className="flex items-center gap-1 mt-1 text-warning">
                             <AlertTriangle className="h-3 w-3" />
                             <span className="text-xs">{tx.duplicateReason}</span>
                           </div>
@@ -237,10 +237,10 @@ export function ImportPreviewTable({
                     {editingRow === index ? (
                       <div className="flex items-center gap-1">
                         <Button variant="ghost" size="icon" onClick={saveEditing}>
-                          <Check className="h-4 w-4 text-green-500" />
+                          <Check className="h-4 w-4 text-success" />
                         </Button>
                         <Button variant="ghost" size="icon" onClick={cancelEditing}>
-                          <X className="h-4 w-4 text-red-500" />
+                          <X className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>
                     ) : (

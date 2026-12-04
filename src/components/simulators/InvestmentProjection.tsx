@@ -100,9 +100,9 @@ export const InvestmentProjection = () => {
                 </p>
               </div>
 
-              <div className="bg-green-500/10 p-4 rounded-lg">
+              <div className="bg-success/10 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Rendimentos</p>
-                <p className="text-2xl font-bold text-green-600 dark:text-green-400">
+                <p className="text-2xl font-bold text-success">
                   R$ {result.totalReturns.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </p>
               </div>

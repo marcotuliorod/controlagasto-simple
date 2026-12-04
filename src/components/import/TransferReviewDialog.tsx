@@ -91,11 +91,11 @@ export function TransferReviewDialog({
         <div className="flex items-center justify-between py-2">
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={handleMarkAllAsExpense}>
-              <Check className="h-4 w-4 mr-1 text-green-500" />
+              <Check className="h-4 w-4 mr-1 text-success" />
               Todas são Despesas
             </Button>
             <Button variant="outline" size="sm" onClick={handleMarkAllAsIgnore}>
-              <X className="h-4 w-4 mr-1 text-red-500" />
+              <X className="h-4 w-4 mr-1 text-destructive" />
               Ignorar Todas
             </Button>
           </div>
@@ -115,9 +115,9 @@ export function TransferReviewDialog({
                   key={originalRow}
                   className={`p-4 rounded-lg border transition-colors ${
                     decision === 'expense' 
-                      ? 'bg-green-50 border-green-200 dark:bg-green-950/30 dark:border-green-800'
+                      ? 'bg-success/10 border-success/30 dark:bg-success/[0.14]'
                       : decision === 'ignore'
-                      ? 'bg-red-50 border-red-200 dark:bg-red-950/30 dark:border-red-800'
+                      ? 'bg-destructive/10 border-destructive/30 dark:bg-destructive/[0.14]'
                       : 'bg-muted/30'
                   }`}
                 >
@@ -128,7 +128,7 @@ export function TransferReviewDialog({
                         {decision && (
                           <Badge 
                             variant={decision === 'expense' ? 'default' : 'destructive'}
-                            className={decision === 'expense' ? 'bg-green-500' : ''}
+                            className={decision === 'expense' ? 'bg-success' : ''}
                           >
                             {decision === 'expense' ? 'Despesa' : 'Ignorar'}
                           </Badge>
@@ -151,7 +151,7 @@ export function TransferReviewDialog({
                       <Button
                         size="sm"
                         variant={decision === 'expense' ? 'default' : 'outline'}
-                        className={decision === 'expense' ? 'bg-green-600 hover:bg-green-700 text-white' : ''}
+                        className={decision === 'expense' ? 'bg-success hover:bg-success/90 text-white' : ''}
                         onClick={() => handleDecision(originalRow, 'expense')}
                       >
                         <Check className="h-4 w-4 mr-1" />

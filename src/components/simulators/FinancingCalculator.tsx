@@ -90,9 +90,9 @@ export const FinancingCalculator = () => {
                 </p>
               </div>
 
-              <div className="bg-red-500/10 p-4 rounded-lg">
+              <div className="bg-destructive/10 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Total de Juros</p>
-                <p className="text-2xl font-bold text-red-600 dark:text-red-400">
+                <p className="text-2xl font-bold text-destructive">
                   R$ {result.totalInterest.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                 </p>
               </div>
@@ -118,10 +118,10 @@ export const FinancingCalculator = () => {
                         <td className="p-2 text-right font-medium">
                           R$ {row.payment.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                         </td>
-                        <td className="p-2 text-right text-red-600 dark:text-red-400">
+                        <td className="p-2 text-right text-destructive">
                           R$ {row.interest.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                         </td>
-                        <td className="p-2 text-right text-green-600 dark:text-green-400">
+                        <td className="p-2 text-right text-success">
                           R$ {row.principal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                         </td>
                         <td className="p-2 text-right">

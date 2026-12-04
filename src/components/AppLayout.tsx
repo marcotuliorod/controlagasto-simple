@@ -17,7 +17,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
         Pular para o conteúdo principal
       </a>
       
-      <div className="app-shell flex min-h-screen w-full bg-gradient-to-br from-background to-secondary/20">
+      <div className="flex min-h-screen w-full">
         {/* Desktop Sidebar - Semantic HTML */}
         <aside className="hidden md:block" aria-label="Menu lateral de navegação">
           <AppSidebar />

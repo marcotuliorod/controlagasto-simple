@@ -123,9 +123,9 @@ export function FileUploadZone({
 
   const getFileIcon = (fileName: string) => {
     const ext = fileName.split('.').pop()?.toLowerCase();
-    if (ext === 'csv') return <FileSpreadsheet className="h-8 w-8 text-green-500" />;
-    if (ext === 'ofx' || ext === 'qfx') return <FileText className="h-8 w-8 text-blue-500" />;
-    if (ext === 'pdf') return <FileText className="h-8 w-8 text-red-500" />;
+    if (ext === 'csv') return <FileSpreadsheet className="h-8 w-8 text-success" />;
+    if (ext === 'ofx' || ext === 'qfx') return <FileText className="h-8 w-8 text-info" />;
+    if (ext === 'pdf') return <FileText className="h-8 w-8 text-destructive" />;
     return <FileText className="h-8 w-8 text-muted-foreground" />;
   };
 

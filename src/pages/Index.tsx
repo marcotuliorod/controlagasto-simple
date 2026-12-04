@@ -20,19 +20,19 @@ const Index = () => {
 
   return (
     <div className="min-h-screen">
-      <section className="gradient-primary text-white py-20 px-6">
+      <section className="py-20 px-6">
         <div className="max-w-4xl mx-auto text-center">
-          <div className="w-20 h-20 mx-auto rounded-full bg-white/20 flex items-center justify-center mb-6">
+          <div className="w-20 h-20 mx-auto rounded-full bg-primary/10 text-primary flex items-center justify-center mb-6">
             <Wallet className="w-10 h-10" />
           </div>
           <h1 className="text-5xl font-bold mb-6">Entenda seus Gastos</h1>
-          <p className="text-xl text-white/90 mb-8">
+          <p className="text-xl text-muted-foreground mb-8">
             Simples de usar. Inteligente para entender seus gastos.
           </p>
           <Button
             size="lg"
             onClick={() => navigate("/auth")}
-            className="bg-white text-primary hover:bg-white/90 text-lg px-8"
+            className="text-lg px-8"
           >
             Começar Agora
             <ArrowRight className="ml-2 w-5 h-5" />
@@ -79,7 +79,7 @@ const Index = () => {
         </div>
       </section>
 
-      <section className="py-20 px-6 gradient-card">
+      <section className="py-20 px-6">
         <div className="max-w-4xl mx-auto text-center">
           <h2 className="text-3xl font-bold mb-6">Pronto para começar?</h2>
           <p className="text-xl text-muted-foreground mb-8">

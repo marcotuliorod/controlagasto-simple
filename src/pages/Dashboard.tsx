@@ -244,8 +244,8 @@ export default function Dashboard() {
 
   const progressColor = useMemo(() => {
     if (progressPercent < 60) return "bg-primary";
-    if (progressPercent < 80) return "bg-yellow-500";
-    if (progressPercent < 100) return "bg-orange-500";
+    if (progressPercent < 80) return "bg-warning";
+    if (progressPercent < 100) return "bg-warning";
     return "bg-destructive";
   }, [progressPercent]);
 
@@ -401,8 +401,8 @@ export default function Dashboard() {
                   let statusColor = "bg-primary";
                   if (hasGoal) {
                     if (percent >= 100) statusColor = "bg-destructive";
-                    else if (percent >= 80) statusColor = "bg-orange-500";
-                    else if (percent >= 60) statusColor = "bg-yellow-500";
+                    else if (percent >= 80) statusColor = "bg-warning";
+                    else if (percent >= 60) statusColor = "bg-warning";
                   }
 
                   return (

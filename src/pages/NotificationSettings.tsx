@@ -87,7 +87,7 @@ export default function NotificationSettings() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-background to-secondary/20 p-4 md:p-6">
+      <div className="min-h-screen p-4 md:p-6">
         <div className="max-w-2xl mx-auto">
           <Card className="p-12 text-center">
             <p className="text-muted-foreground">Carregando...</p>
@@ -98,7 +98,7 @@ export default function NotificationSettings() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background to-secondary/20 p-4 md:p-6">
+    <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <Bell className="w-8 h-8 text-primary" />

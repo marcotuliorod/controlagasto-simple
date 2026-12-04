@@ -502,6 +502,7 @@ For deeper dives into specific features, see:
 - [PWA Setup](docs/pwa-setup.md)
 - [Push Notifications](docs/push-notifications.md)
 - [Architecture](docs/architecture.md)
+- [Design System](docs/design-system.md) - visual "vidro": tokens, cores de status, regras do vidro
 - [Sprint 7 Features](docs/sprint-7-features.md) - Latest advanced features
 - [Task Criticality Policy](docs/WORKFLOW.md) - how to scope effort/review by task risk
 - [Project State](docs/STATE.md) / [Decision Context](docs/CONTEXT.md) - update at the end of a session
