@@ -19,9 +19,9 @@ const actionIcons = {
 };
 
 const actionColors = {
-  CREATE: "bg-green-500/10 text-green-500 border-green-500/20",
-  UPDATE: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-  DELETE: "bg-red-500/10 text-red-500 border-red-500/20",
+  CREATE: "bg-success/10 text-success border-success/20",
+  UPDATE: "bg-info/10 text-info border-info/20",
+  DELETE: "bg-destructive/10 text-destructive border-destructive/20",
 };
 
 const entityLabels: Record<string, string> = {
@@ -161,13 +161,13 @@ export const AuditLogViewer = ({ log }: AuditLogViewerProps) => {
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div>
                           <span className="text-muted-foreground">Antes:</span>
-                          <p className="mt-1 font-mono bg-red-500/10 p-2 rounded">
+                          <p className="mt-1 font-mono bg-destructive/10 p-2 rounded">
                             {formatValue(change.before)}
                           </p>
                         </div>
                         <div>
                           <span className="text-muted-foreground">Depois:</span>
-                          <p className="mt-1 font-mono bg-green-500/10 p-2 rounded">
+                          <p className="mt-1 font-mono bg-success/10 p-2 rounded">
                             {formatValue(change.after)}
                           </p>
                         </div>

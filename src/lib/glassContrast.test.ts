@@ -12,7 +12,7 @@ import { resolve } from "node:path";
 const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8");
 
 function block(selector: string): Record<string, string> {
-  const start = css.indexOf(`${selector} {`);
+  const start = css.search(new RegExp(`(^|\\n)\\s*${selector.replace(".", "\\.")} \\{`));
   if (start < 0) throw new Error(`bloco ${selector} não encontrado em index.css`);
   const body = css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
   const out: Record<string, string> = {};
@@ -56,8 +56,8 @@ function ratio(a: RGB, b: RGB) {
 }
 
 const themes: Array<[string, Record<string, string>]> = [
-  ["claro", block('[data-visual="vidro"]')],
-  ["escuro", { ...block('[data-visual="vidro"]'), ...block('[data-visual="vidro"].dark') }],
+  ["claro", block(":root")],
+  ["escuro", { ...block(":root"), ...block(".dark") }],
 ];
 
 describe.each(themes)("visual vidro · %s", (_nome, t) => {

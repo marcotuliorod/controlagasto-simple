@@ -113,7 +113,7 @@ const FinancialHealth = () => {
           <CardDescription>
             Histórico dos últimos 12 meses
             {trend !== 0 && (
-              <span className={`ml-2 ${trend > 0 ? 'text-green-500' : 'text-red-500'}`}>
+              <span className={`ml-2 ${trend > 0 ? 'text-success' : 'text-destructive'}`}>
                 {trend > 0 ? '↗' : '↘'} {Math.abs(trend)} pontos
               </span>
             )}

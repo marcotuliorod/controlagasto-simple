@@ -151,10 +151,10 @@ export default function AccountDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Despesas Este Mês</CardTitle>
-              <TrendingDown className="h-4 w-4 text-red-500" />
+              <TrendingDown className="h-4 w-4 text-destructive" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-red-500">{formatCurrencyBR(thisMonthTotal)}</div>
+              <div className="text-2xl font-bold text-destructive">{formatCurrencyBR(thisMonthTotal)}</div>
               <p className="text-xs text-muted-foreground">
                 {thisMonthExpenses.length} despesa{thisMonthExpenses.length !== 1 ? "s" : ""}
               </p>
@@ -232,7 +232,7 @@ export default function AccountDashboard() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="font-bold text-red-500">{formatCurrencyBR(expense.amount)}</p>
+                    <p className="font-bold text-destructive">{formatCurrencyBR(expense.amount)}</p>
                   </div>
                 </div>
               ))}

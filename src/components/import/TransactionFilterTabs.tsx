@@ -80,10 +80,10 @@ export function TransactionFilterTabs({
 
   const getClassificationIcon = (classification: string) => {
     switch (classification) {
-      case 'income': return <Banknote className="h-4 w-4 text-blue-500" />;
-      case 'investment': return <TrendingUp className="h-4 w-4 text-purple-500" />;
-      case 'government': return <Building2 className="h-4 w-4 text-gray-500" />;
-      case 'transfer': return <ArrowRightLeft className="h-4 w-4 text-yellow-500" />;
+      case 'income': return <Banknote className="h-4 w-4 text-info" />;
+      case 'investment': return <TrendingUp className="h-4 w-4 text-chart-4" />;
+      case 'government': return <Building2 className="h-4 w-4 text-muted-foreground" />;
+      case 'transfer': return <ArrowRightLeft className="h-4 w-4 text-warning" />;
       default: return null;
     }
   };
@@ -106,11 +106,11 @@ export function TransactionFilterTabs({
     <div className="space-y-4">
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-4 rounded-lg bg-green-50 dark:bg-green-950/30 border border-green-200 dark:border-green-800">
-          <div className="text-2xl font-bold text-green-700 dark:text-green-400">
+        <div className="p-4 rounded-lg bg-success/10 dark:bg-success/[0.14] border border-success/30">
+          <div className="text-2xl font-bold text-success">
             {selectedExpenses}
           </div>
-          <div className="text-sm text-green-600 dark:text-green-500">
+          <div className="text-sm text-success">
             Despesas selecionadas
           </div>
           <div className="text-xs text-muted-foreground mt-1">
@@ -123,20 +123,20 @@ export function TransactionFilterTabs({
           <div className="text-sm text-muted-foreground">Auto-excluídos</div>
         </div>
 
-        <div className="p-4 rounded-lg bg-yellow-50 dark:bg-yellow-950/30 border border-yellow-200 dark:border-yellow-800">
-          <div className="text-2xl font-bold text-yellow-700 dark:text-yellow-400">
+        <div className="p-4 rounded-lg bg-warning/10 dark:bg-warning/[0.14] border border-warning/30">
+          <div className="text-2xl font-bold text-warning">
             {grouped.needsReview.length}
           </div>
-          <div className="text-sm text-yellow-600 dark:text-yellow-500">
+          <div className="text-sm text-warning">
             Precisam revisão
           </div>
         </div>
 
-        <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800">
-          <div className="text-2xl font-bold text-red-700 dark:text-red-400">
+        <div className="p-4 rounded-lg bg-destructive/10 dark:bg-destructive/[0.14] border border-destructive/30">
+          <div className="text-2xl font-bold text-destructive">
             {grouped.duplicates.length}
           </div>
-          <div className="text-sm text-red-600 dark:text-red-500">
+          <div className="text-sm text-destructive">
             Duplicados
           </div>
         </div>
@@ -264,7 +264,7 @@ export function TransactionFilterTabs({
                   </TableRow>
                 ) : (
                   grouped.needsReview.map((tx, idx) => (
-                    <TableRow key={idx} className="bg-yellow-50/50 dark:bg-yellow-950/20">
+                    <TableRow key={idx} className="bg-warning/10 dark:bg-warning/[0.14]">
                       <TableCell className="whitespace-nowrap">
                         {format(parseISO(tx.date), 'dd/MM/yyyy', { locale: ptBR })}
                       </TableCell>
@@ -278,7 +278,7 @@ export function TransactionFilterTabs({
                         {formatCurrencyBR(tx.amount)}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-yellow-600">
+                        <Badge variant="outline" className="text-warning">
                           <ArrowRightLeft className="h-3 w-3 mr-1" />
                           Pendente
                         </Badge>
@@ -315,7 +315,7 @@ export function TransactionFilterTabs({
                   </TableRow>
                 ) : (
                   grouped.duplicates.map((tx, idx) => (
-                    <TableRow key={idx} className="bg-red-50/50 dark:bg-red-950/20">
+                    <TableRow key={idx} className="bg-destructive/10 dark:bg-destructive/[0.14]">
                       <TableCell className="whitespace-nowrap">
                         {format(parseISO(tx.date), 'dd/MM/yyyy', { locale: ptBR })}
                       </TableCell>
@@ -326,7 +326,7 @@ export function TransactionFilterTabs({
                         {formatCurrencyBR(tx.amount)}
                       </TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-1 text-red-600">
+                        <div className="flex items-center gap-1 text-destructive">
                           <AlertTriangle className="h-3 w-3" />
                           <span className="text-xs">{tx.duplicateReason}</span>
                         </div>
@@ -360,9 +360,9 @@ function TransactionTable({
   const getConfidenceIcon = (confidence?: 'high' | 'medium' | 'low') => {
     switch (confidence) {
       case 'high':
-        return <CheckCircle2 className="h-4 w-4 text-green-500" />;
+        return <CheckCircle2 className="h-4 w-4 text-success" />;
       case 'medium':
-        return <HelpCircle className="h-4 w-4 text-yellow-500" />;
+        return <HelpCircle className="h-4 w-4 text-warning" />;
       default:
         return <HelpCircle className="h-4 w-4 text-muted-foreground" />;
     }

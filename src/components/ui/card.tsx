@@ -6,9 +6,8 @@ export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   /**
    * `solid` (padrão): superfície opaca — dado financeiro (listas, tabelas,
    * linhas de categoria) fica sempre assim.
-   * `glass`: vidro translúcido do visual A2-P, para hero, insight e chat. Só
-   * tem efeito com `<html data-visual="vidro">`; fora dele renderiza igual ao
-   * `solid`. Respeite o teto de ~3 vidros por tela e nunca use em item de lista
+   * `glass`: vidro translúcido do visual A2-P, para hero, insight e chat.
+   * Respeite o teto de ~3 vidros por tela e nunca use em item de lista
    * virtualizada (ver src/index.css).
    */
   variant?: "solid" | "glass";
@@ -20,7 +19,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(({ className, variant =
     className={cn(
       // `rounded-md` é a classe que e2e/recurring-expenses e e2e/scheduled-exports
       // usam para achar o card: não trocar. O raio maior do visual "vidro" vem de
-      // `card-surface` (src/index.css), que só age sob [data-visual="vidro"].
+      // `card-surface` (src/index.css).
       "card-surface rounded-md bg-card text-card-foreground border border-border/50",
       variant === "glass" && "glass",
       className,

@@ -46,19 +46,19 @@ const AuditLogs = () => {
           </div>
           <div className="flex gap-4">
             <div>
-              <div className="text-2xl font-bold text-green-500">
+              <div className="text-2xl font-bold text-success">
                 {actionCounts?.CREATE || 0}
               </div>
               <div className="text-xs text-muted-foreground">Criações</div>
             </div>
             <div>
-              <div className="text-2xl font-bold text-blue-500">
+              <div className="text-2xl font-bold text-info">
                 {actionCounts?.UPDATE || 0}
               </div>
               <div className="text-xs text-muted-foreground">Edições</div>
             </div>
             <div>
-              <div className="text-2xl font-bold text-red-500">
+              <div className="text-2xl font-bold text-destructive">
                 {actionCounts?.DELETE || 0}
               </div>
               <div className="text-xs text-muted-foreground">Exclusões</div>

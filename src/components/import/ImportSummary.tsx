@@ -90,14 +90,14 @@ export function ImportSummary({
             <p className="text-3xl font-bold text-primary">{stats.selectedCount}</p>
             <p className="text-sm text-muted-foreground">Transações para importar</p>
           </div>
-          <div className="bg-green-100 dark:bg-green-950/30 rounded-lg p-4 text-center">
-            <p className="text-3xl font-bold text-green-600 dark:text-green-400">
+          <div className="bg-success/10 dark:bg-success/[0.14] rounded-lg p-4 text-center">
+            <p className="text-3xl font-bold text-success">
               {formatCurrencyBR(stats.totalAmount)}
             </p>
             <p className="text-sm text-muted-foreground">Valor total</p>
           </div>
-          <div className="bg-yellow-100 dark:bg-yellow-950/30 rounded-lg p-4 text-center">
-            <p className="text-3xl font-bold text-yellow-600 dark:text-yellow-400">
+          <div className="bg-warning/10 dark:bg-warning/[0.14] rounded-lg p-4 text-center">
+            <p className="text-3xl font-bold text-warning">
               {stats.duplicatesExcluded}
             </p>
             <p className="text-sm text-muted-foreground">Duplicatas excluídas</p>
@@ -129,7 +129,7 @@ export function ImportSummary({
 
         <div className="bg-muted/50 rounded-lg p-4 space-y-2">
           <div className="flex items-start gap-2">
-            <CheckCircle2 className="h-5 w-5 text-green-500 mt-0.5" />
+            <CheckCircle2 className="h-5 w-5 text-success mt-0.5" />
             <div>
               <p className="font-medium">Pronto para importar</p>
               <p className="text-sm text-muted-foreground">
@@ -139,7 +139,7 @@ export function ImportSummary({
           </div>
           {stats.duplicatesExcluded > 0 && (
             <div className="flex items-start gap-2">
-              <AlertTriangle className="h-5 w-5 text-yellow-500 mt-0.5" />
+              <AlertTriangle className="h-5 w-5 text-warning mt-0.5" />
               <p className="text-sm text-muted-foreground">
                 {stats.duplicatesExcluded} transações foram identificadas como possíveis duplicatas e não serão importadas.
               </p>

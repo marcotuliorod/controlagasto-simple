@@ -110,35 +110,35 @@ export const getScoreLevel = (score: number): {
   if (score >= 90) {
     return {
       level: "Excelente",
-      color: "text-green-500",
+      color: "text-success",
       emoji: "🏆",
       message: "Sua saúde financeira está excepcional!",
     };
   } else if (score >= 75) {
     return {
       level: "Muito Bom",
-      color: "text-blue-500",
+      color: "text-info",
       emoji: "⭐",
       message: "Você está indo muito bem!",
     };
   } else if (score >= 60) {
     return {
       level: "Bom",
-      color: "text-yellow-500",
+      color: "text-warning",
       emoji: "👍",
       message: "Bom trabalho, continue assim!",
     };
   } else if (score >= 40) {
     return {
       level: "Regular",
-      color: "text-orange-500",
+      color: "text-warning",
       emoji: "⚠️",
       message: "Há espaço para melhorias.",
     };
   } else {
     return {
       level: "Precisa Melhorar",
-      color: "text-red-500",
+      color: "text-destructive",
       emoji: "📉",
       message: "Vamos trabalhar juntos para melhorar!",
     };

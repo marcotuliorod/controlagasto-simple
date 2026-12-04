@@ -74,7 +74,7 @@ const Onboarding = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 gradient-primary">
+    <div className="min-h-screen flex items-center justify-center p-4">
       <Card variant="glass" className="w-full max-w-md p-8 shadow-hover">
         <Progress value={(step / TOTAL_STEPS) * 100} className="mb-6" />
 
@@ -164,7 +164,7 @@ const Onboarding = () => {
                 />
               )}
 
-              <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-md p-3">
+              <div className="bg-info/10 dark:bg-info/[0.14] border border-info/30 rounded-md p-3">
                 <p className="text-sm">
                   ℹ️ Seus relatórios e metas seguirão este ciclo. Exemplo:
                   {billingCycleDay > 1 ? (

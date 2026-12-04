@@ -39,8 +39,8 @@ const Simulator = () => {
 
       {/* Educational Tips */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
-        <div className="bg-blue-500/10 p-4 rounded-lg border border-blue-500/20">
-          <h4 className="font-semibold text-blue-600 dark:text-blue-400 mb-2">
+        <div className="bg-info/10 p-4 rounded-lg border border-info/20">
+          <h4 className="font-semibold text-info mb-2">
             💡 Dica: Juros Compostos
           </h4>
           <p className="text-sm text-muted-foreground">
@@ -49,8 +49,8 @@ const Simulator = () => {
           </p>
         </div>
 
-        <div className="bg-yellow-500/10 p-4 rounded-lg border border-yellow-500/20">
-          <h4 className="font-semibold text-yellow-600 dark:text-yellow-400 mb-2">
+        <div className="bg-warning/10 p-4 rounded-lg border border-warning/20">
+          <h4 className="font-semibold text-warning mb-2">
             ⚠️ Atenção: Financiamentos
           </h4>
           <p className="text-sm text-muted-foreground">
@@ -59,8 +59,8 @@ const Simulator = () => {
           </p>
         </div>
 
-        <div className="bg-green-500/10 p-4 rounded-lg border border-green-500/20">
-          <h4 className="font-semibold text-green-600 dark:text-green-400 mb-2">
+        <div className="bg-success/10 p-4 rounded-lg border border-success/20">
+          <h4 className="font-semibold text-success mb-2">
             📈 Meta: Investimentos
           </h4>
           <p className="text-sm text-muted-foreground">

@@ -10,9 +10,9 @@ interface AchievementBadgeProps {
 
 const rarityColors: Record<string, string> = {
   common: "bg-muted text-muted-foreground border-border",
-  rare: "bg-blue-500/10 text-blue-500 border-blue-500/30",
-  epic: "bg-purple-500/10 text-purple-500 border-purple-500/30",
-  legendary: "bg-amber-500/10 text-amber-500 border-amber-500/30",
+  rare: "bg-info/10 text-info border-info/30",
+  epic: "bg-chart-4/10 text-chart-4 border-chart-4/30",
+  legendary: "bg-warning/10 text-warning border-warning/30",
 };
 
 const rarityLabels: Record<string, string> = {

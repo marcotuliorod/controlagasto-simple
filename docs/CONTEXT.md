@@ -96,3 +96,17 @@ assistente pede para não usá-los. A bolha do assistente usa a tinta do vidro *
 tem dezenas de bolhas e o fundo atrás é chapado, então o desfoque só custaria rolagem.
 **Alternativas consideradas:** adicionar `remark-gfm` (escolha do usuário foi orientar o
 modelo).
+
+### 2026-12-04 — Limpeza do redesign (8c): sem chave, tokens nos componentes
+**Decisão:** o visual "vidro" deixa de ter chave (`data-visual`, `?visual=off`,
+`VITE_VISUAL_DEFAULT`); os tokens moram em `:root`/`.dark`. As classes de paleta
+viraram tokens nos componentes e os blocos-ponte saíram. As regras `.glass*` e ganchos
+levam `:root` na frente para manter a especificidade (0,2,0) que tinham sob a chave.
+Fundos `bg-*-50/50` (linhas de duplicata/erro na prévia da importação) viraram `/10`
+como os demais alertas: a ponte os pintava a 50% do token, forte demais para texto.
+**Por quê:** o visual está no ar desde 19/09 sem nunca ter precisado de `?visual=off`;
+manter dois temas custava CSS morto, um script no `<head>` e regras de ponte com
+especificidade artificial.
+**Alternativas consideradas:** manter a chave como seguro (descartada: o rollback agora
+é reverter a PR).
+

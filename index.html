@@ -6,30 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
-    <!-- Visual "vidro" (branco/preto com cards translúcidos) é o padrão do app.
-         Este script roda antes do React para o atributo já estar no <html> no
-         primeiro paint (sem flash). ?visual=off volta ao visual anterior e
-         ?visual=vidro volta ao novo; a escolha fica no navegador. Para desligar
-         para todo mundo, buildar com VITE_VISUAL_DEFAULT=off. Sem localStorage
-         (aba privada, bloqueio) vale o padrão. Lógica coberta por
-         src/lib/visualFlag.test.ts, que executa este script. -->
-    <script data-visual-flag>
-      (function () {
-        var v = '%VITE_VISUAL_DEFAULT%' === 'off' ? 'off' : 'vidro';
-        var q = null;
-        try { q = new URLSearchParams(location.search).get('visual'); } catch (e) {}
-        var chosen = q === 'vidro' || q === 'off';
-        try {
-          if (chosen) localStorage.setItem('visual', q);
-          else {
-            var s = localStorage.getItem('visual');
-            if (s === 'vidro' || s === 'off') v = s;
-          }
-        } catch (e) {}
-        if (chosen) v = q;
-        if (v === 'vidro') document.documentElement.setAttribute('data-visual', 'vidro');
-      })();
-    </script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -43,10 +19,6 @@ Seu principal diferencial é permitir que o usuário registre seus gastos apenas
 O projeto nasceu com o objetivo de promover a educação financeira no dia a dia, ajudando o usuário a entender seus hábitos de consumo e a planejar melhor suas finanças pessoais — sem precisar de planilhas, cadastros complexos ou integração bancária.">
     <meta name="author" content="Entenda seus Gastos" />
 
-    <!-- Inter Font -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     
     
     <meta property="og:type" content="website" />

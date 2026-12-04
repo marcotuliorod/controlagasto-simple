@@ -6,7 +6,7 @@ import { FileUploadZone } from "./FileUploadZone";
 // (o CI não tem .env). A zona só lê a constante de limites.
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-// A zona de upload usa vidro só em repouso: com [data-visual="vidro"] o `.glass`
+// A zona de upload usa vidro só em repouso: o `.glass`
 // sobrescreve borda e fundo, então arrastar/erro precisam ficar sem ele.
 describe("FileUploadZone · vidro", () => {
   const zone = () => screen.getByRole("button");

@@ -80,8 +80,6 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        // Só definidos sob [data-visual="vidro"] (src/index.css): fora da chave
-        // a variável não existe e a classe é ignorada, como sempre foi.
         chart: {
           1: "hsl(var(--chart-1))",
           2: "hsl(var(--chart-2))",

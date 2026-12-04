@@ -323,30 +323,24 @@ painel/relatórios/saúde, #28 importação, #29 contas/configurações, #30 cha
 #31 landing/login/404, #32 CI com a chave ligada, #34 virada (vira o padrão).
 
 **Como funciona**
-- `<html data-visual="vidro">` vem de um script inline em `index.html` (antes do React,
-  sem flash). Tokens em `src/index.css` sob `[data-visual="vidro"]` e
-  `[data-visual="vidro"].dark`; utilitários `.glass`, `.glass-strong`, `.glass-soft` (fora
-  da chave são no-op; caem para superfície opaca sem `backdrop-filter`, com
-  `prefers-reduced-transparency` ou `prefers-contrast: more`).
-- **Saída de emergência:** `?visual=off` (por pessoa, persiste em `localStorage`) e
-  `VITE_VISUAL_DEFAULT=off` no build da Vercel (para todos). `?visual=vidro` religa.
-- Ganchos de CSS com teste (`src/lib/visualHooks.test.ts`): `app-shell`, `app-main`,
+- Tokens em `src/index.css` (`:root` e `.dark`); utilitários `.glass`, `.glass-strong`,
+  `.glass-soft` (caem para superfície opaca sem `backdrop-filter`, com
+  `prefers-reduced-transparency` ou `prefers-contrast: more`). Detalhes em
+  `docs/design-system.md`.
+- Ganchos de CSS com teste (`src/lib/visualHooks.test.ts`): `app-main`,
   `app-bottom-nav`, `command-root`, `card-surface`, `chat-bubble-assistant`, `chat-page`.
 - Regras: dado financeiro sempre em superfície **sólida**; ~3 vidros por tela; nenhum blur
   em item de lista virtualizada nem nas bolhas do chat; texto ≥ 4,5:1 (verificado em
   `src/lib/glassContrast.test.ts`, que lê o `index.css`).
 
-**Dívida com prazo — PR 8c, ~26/09/2026, só se a semana passar sem precisar de `?visual=off`**
-- Blocos-ponte no fim de `src/index.css`, que existem para não editar ~26 arquivos: cores
-  de status (`text-green-500`, `bg-red-500/10`… → tokens; `visualHooks.test` falha se surgir
-  classe de paleta sem regra), `.bg-gradient-to-br { background-image: none }`,
-  `.gradient-primary` (landing/onboarding) e cinzas fixos (404, quiz). Na 8c as classes
-  viram tokens nos componentes e os blocos saem.
-- Tokens saem de `[data-visual]` para `:root`/`.dark`; remover a chave e o script; remover
-  Inter + link do Google Fonts; tirar `VITE_VISUAL_DEFAULT=vidro` (redundante) do `ci.yml`.
-- Escrever `docs/design-system.md`. Adiados: `Switch` 52×32, reavaliar ícones 192/512 e
-  splash. O manifest do PWA só aceita uma cor: `background_color` branco dá um flash
-  branco na abertura do app instalado com o sistema escuro.
+**PR 8c (limpeza) — feita em 04/12/2026.** Tokens saíram de `[data-visual]` para
+`:root`/`.dark`; a chave, o script de `index.html`, `?visual=off`, `VITE_VISUAL_DEFAULT`
+(e o `visualFlag.test.ts`) foram removidos, junto com Inter/Google Fonts e os
+blocos-ponte de CSS: cores de status viraram tokens nos componentes (`text-success`,
+`bg-destructive/10`…), os degradês de página e o `.gradient-primary` saíram. O
+`visualHooks.test` agora barra classe de paleta crua e degradê em `src/`. Referência:
+`docs/design-system.md`. Não há mais saída de emergência para o visual antigo:
+voltar exige reverter a PR.
 
 **Armadilhas já pagas (não repetir)**
 - Os E2E de recorrentes e exportações acham o card por `div.rounded-md`, a classe base do
@@ -359,9 +353,6 @@ painel/relatórios/saúde, #28 importação, #29 contas/configurações, #30 cha
 - ~~`Accounts`, `FinancialHealth`, `Simulator`, `Quiz` e `AuditLogs` se envolviam em
   `<AppLayout>` além da rota (cabeçalho duplicado no mobile, vão lateral no desktop).~~
   Corrigido na #36 (21/09/2026); `src/pages/layoutWrap.guard.test.ts` impede a volta.
-- Sem a chave, o campo de mensagem do chat fica parcialmente sob a barra inferior no
-  mobile (`h-[calc(100vh-4rem)]` ignora o cabeçalho); com a chave o `chat-page` corrige.
-  Como a chave agora é o padrão, isso só aparece com `?visual=off`.
 - **Aberto:** as perguntas sugeridas do chat estouram a largura no mobile.
 
 ## Markdown e mensagens de erro (19/09/2026)
@@ -643,9 +634,8 @@ neste caso o commit e o deploy ficaram separados por ~3h20 sem que ninguém
 notasse até agora.
 
 ## Notes for next session
-**Redesign (19/09/2026):** o visual "vidro" é o padrão em produção desde a #34. Próximo
-passo do redesign é a **PR 8c (limpeza), ~26/09/2026**; ver "Redesign 'vidro' (A2-P)". Antes
-disso: olhar a produção no celular (claro e escuro) e conferir os achados listados lá.
+**Redesign (19/09/2026):** o visual "vidro" é o padrão em produção desde a #34. A
+limpeza (PR 8c) saiu em 04/12/2026; ver "Redesign 'vidro' (A2-P)" e `docs/design-system.md`.
 O chat está falhando por 429/503 do Gemini; ver "Chat instável".
 
 **Primeira coisa:** deployar o fix do acento —

@@ -31,13 +31,13 @@ const Quiz = () => {
   const getDifficultyColor = (difficulty: string) => {
     switch (difficulty) {
       case "facil":
-        return "bg-green-500/10 text-green-500 border-green-500/20";
+        return "bg-success/10 text-success border-success/20";
       case "medio":
-        return "bg-yellow-500/10 text-yellow-500 border-yellow-500/20";
+        return "bg-warning/10 text-warning border-warning/20";
       case "dificil":
-        return "bg-red-500/10 text-red-500 border-red-500/20";
+        return "bg-destructive/10 text-destructive border-destructive/20";
       default:
-        return "bg-gray-500/10 text-gray-500 border-gray-500/20";
+        return "bg-muted text-muted-foreground border-border";
     }
   };
 
@@ -143,7 +143,7 @@ const Quiz = () => {
         <Card className="w-full md:w-auto">
           <CardContent className="p-4 flex items-center gap-4">
             <div className="flex items-center gap-2">
-              <Trophy className="h-5 w-5 text-yellow-500" />
+              <Trophy className="h-5 w-5 text-warning" />
               <div>
                 <p className="text-sm text-muted-foreground">Pontuação Total</p>
                 <p className="text-2xl font-bold">{totalPoints}</p>
@@ -201,9 +201,9 @@ const Quiz = () => {
                   className={`flex items-center space-x-3 p-4 rounded-lg border-2 transition-colors ${
                     isAnswered
                       ? isCorrectAnswer
-                        ? "border-green-500 bg-green-500/10"
+                        ? "border-success bg-success/10"
                         : isSelectedAnswer
-                        ? "border-red-500 bg-red-500/10"
+                        ? "border-destructive bg-destructive/10"
                         : "border-border"
                       : isSelectedAnswer
                       ? "border-primary bg-primary/5"
@@ -218,10 +218,10 @@ const Quiz = () => {
                     {option}
                   </Label>
                   {isAnswered && isCorrectAnswer && (
-                    <CheckCircle2 className="h-5 w-5 text-green-500" />
+                    <CheckCircle2 className="h-5 w-5 text-success" />
                   )}
                   {isAnswered && isSelectedAnswer && !isCorrectAnswer && (
-                    <XCircle className="h-5 w-5 text-red-500" />
+                    <XCircle className="h-5 w-5 text-destructive" />
                   )}
                 </div>
               );
