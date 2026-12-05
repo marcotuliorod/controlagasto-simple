@@ -1,9 +1,10 @@
-import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { FileUp, Settings as SettingsIcon } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ChevronDown, ChevronLeft, ChevronRight, FileUp, Settings as SettingsIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAccounts } from "@/hooks/useAccounts";
 import { CategoryDot, LargeTitle, ListRow, ListSection, StatTile } from "@/components/ios";
 import { InsightsCard } from "@/components/InsightsCard";
 import { formatBRL } from "@/lib/currencyUtils";
@@ -14,6 +15,9 @@ import {
   categoryShares,
   commitmentPercent,
   isEmptyCycle,
+  lastDayOfCycle,
+  neighborCycles,
+  cycleLabel,
   normalizeCycleSummary,
   showLeftOver,
   spendingChange,
@@ -25,17 +29,33 @@ import {
  * `src/lib/cycleSummary.ts`. Barras em CSS: o recharts saiu do app.
  */
 
-const CYCLE_SUMMARY_KEY = ["cycle_summary"] as const;
-
-function useCycleSummary() {
+/**
+ * Sem `ciclo` na URL, o banco escolhe o ciclo da transação mais recente da
+ * última importação (issue #124): quem importa em dezembro o extrato de
+ * novembro abre em novembro. Ciclo e conta ficam na URL para o voltar do
+ * navegador e o link "Ver os gastos do ciclo" funcionarem.
+ */
+function useCycleSummary(referenceDate: string | null, accountId: string | null) {
   return useQuery({
-    queryKey: CYCLE_SUMMARY_KEY,
+    queryKey: ["cycle_summary", referenceDate, accountId],
     queryFn: async (): Promise<CycleSummary> => {
-      const { data, error } = await supabase.rpc("get_cycle_summary");
+      // Os dois nomes vão sempre, mesmo nulos: é o que separa esta versão da
+      // antiga, de um parâmetro, que sai no PR 6.
+      const { data, error } = await supabase.rpc("get_cycle_summary", {
+        p_reference_date: referenceDate,
+        p_account_id: accountId,
+      });
       if (error) throw error;
       return normalizeCycleSummary((data ?? {}) as Record<string, unknown>);
     },
+    // Trocar de ciclo mantém os números na tela até os novos chegarem.
+    placeholderData: keepPreviousData,
   });
+}
+
+/** Hoje em São Paulo, `YYYY-MM-DD`: o mesmo relógio do banco. */
+function todaySaoPaulo(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
 const settingsLink = (
@@ -71,13 +91,88 @@ function ChangeLine({ change }: { change: number | null }) {
 }
 
 export default function Dashboard() {
-  const { data: summary, isLoading, isError, refetch } = useCycleSummary();
+  const [params, setParams] = useSearchParams();
+  const referenceDate = params.get("ciclo");
+  const accountId = params.get("conta");
+  const { data: summary, isLoading, isError, refetch } = useCycleSummary(referenceDate, accountId);
+  const { accounts } = useAccounts();
+  const activeAccounts = (accounts ?? []).filter((a) => a.is_active || a.id === accountId);
 
-  const subtitle = summary ? formatDateRange(summary.start_date, summary.end_date) : "Ciclo atual";
+  const subtitle = summary ? formatDateRange(summary.start_date, summary.end_date) : "Ciclo";
+  const today = todaySaoPaulo();
+  const neighbors = summary ? neighborCycles(summary, today) : null;
+
+  const update = (key: "ciclo" | "conta", value: string | null) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    // O ciclo aberto vira explícito: trocar a conta não pode pular de ciclo.
+    if (key === "conta" && summary && !next.has("ciclo")) next.set("ciclo", summary.start_date);
+    setParams(next, { replace: true });
+  };
 
   return (
     <div className="mx-auto min-h-screen max-w-2xl pb-8">
       <LargeTitle title="Raio-X" subtitle={subtitle} action={settingsLink} />
+
+      {summary && (
+        <section className="mx-4 mt-1 flex flex-col gap-2" aria-label="Ciclo e conta">
+          <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center justify-between rounded-[10px] bg-muted p-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-11 w-11 shrink-0"
+                aria-label="Ciclo anterior"
+                onClick={() => neighbors && update("ciclo", neighbors.previous)}
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </Button>
+              <span className="min-w-0 flex-1 truncate px-1 text-center text-sm font-medium" aria-live="polite">
+                {cycleLabel(summary, today)}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-11 w-11 shrink-0"
+                aria-label="Próximo ciclo"
+                disabled={!neighbors?.next}
+                onClick={() => neighbors?.next && update("ciclo", neighbors.next)}
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            </div>
+            {neighbors?.next && (
+              <Button variant="ghost" className="h-11 shrink-0 px-2 text-primary" onClick={() => update("ciclo", today)}>
+                Ciclo atual
+              </Button>
+            )}
+          </div>
+          {activeAccounts.length > 1 && (
+            // <select> nativo: no iPhone abre a roda do sistema, e o Select do
+            // Radix custava 5 KB gz nesta rota (orçamento de 220 KB, ADR 0006).
+            <div className="relative">
+              <select
+                aria-label="Conta"
+                value={accountId ?? "all"}
+                onChange={(e) => update("conta", e.target.value === "all" ? null : e.target.value)}
+                className="h-11 w-full appearance-none truncate rounded-[10px] border-0 bg-muted pl-3 pr-9 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <option value="all">Todas as contas</option>
+                {activeAccounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.icon} {a.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50"
+                aria-hidden="true"
+              />
+            </div>
+          )}
+        </section>
+      )}
 
       {isLoading && <RaioXSkeleton />}
 
@@ -111,6 +206,13 @@ function EmptyCycle() {
       </div>
     </ListSection>
   );
+}
+
+/** Lista de gastos já filtrada no ciclo (e na conta) do Raio-X. */
+function expensesLink(summary: CycleSummary & { account_id?: string | null }): string {
+  const q = new URLSearchParams({ de: summary.start_date, ate: lastDayOfCycle(summary) });
+  if (summary.account_id) q.set("conta", summary.account_id);
+  return `/expenses?${q.toString()}`;
 }
 
 function CycleView({ summary }: { summary: CycleSummary }) {
@@ -198,7 +300,7 @@ function CycleView({ summary }: { summary: CycleSummary }) {
       )}
 
       <ListSection header="Gastos">
-        <ListRow title="Ver os gastos do ciclo" to="/expenses" />
+        <ListRow title="Ver os gastos do ciclo" to={expensesLink(summary)} />
         <ListRow title="Importar outro arquivo" to="/import-transactions" />
       </ListSection>
 

@@ -294,6 +294,8 @@ Ver `services/ai/README.md` e `docs/LGPD-IA.md`.
    corrigida valendo na importação seguinte (issue #97)
 5. Isolamento das funções RPC (`rpc-isolation.spec.ts`)
 6. Usabilidade (`usability.spec.ts`) — inclui o Raio-X a 360x780 com R$ 12.345,67
+7. Raio-X por ciclo (`raio-x-ciclo.spec.ts`) — dia 1 e dia 10: o gasto do Raio-X
+   bate com a lista do mesmo ciclo, e abre no ciclo da última importação
 
 Fora da lista: `auth.setup.ts` não é suíte, é o projeto `setup` do
 `playwright.config.ts` — cria a conta e grava o `storageState` que todas as
@@ -339,12 +341,16 @@ continua sem rede de proteção E2E.
   palavras-chave.
 - **Conta:** o seletor da importação começa em "Pelo banco do arquivo"; a
   conta com o nome do banco detectado é usada ou criada na hora.
-- **Resumo do ciclo (Raio-X):** `get_cycle_summary(p_reference_date)`
-  (SECURITY INVOKER) devolve gasto (menos estornos), entradas, aportes,
+- **Resumo do ciclo (Raio-X):** `get_cycle_summary(p_reference_date,
+  p_account_id)` (SECURITY INVOKER; o app manda os dois, nulos quando não há — a versão
+  antiga de um parâmetro sai no PR 6) devolve gasto (menos estornos), entradas, aportes,
   sobra, parcelas a vencer, parcelas dos próximos 3 ciclos, renda média de 3
   ciclos, sinais de fatura ausente e gasto por categoria numa ida só. O que a
   tela mostra ou esconde (sobra só com renda, comprometimento, aviso de
-  fatura) está em `src/lib/cycleSummary.ts`.
+  fatura) está em `src/lib/cycleSummary.ts`. Sem data, abre no ciclo da
+  transação mais recente da última importação (issue #124); ciclo e conta
+  ficam na URL do Raio-X (`?ciclo=&conta=`) e o link "Ver os gastos do ciclo"
+  leva `?de=&ate=&conta=` para a lista.
 - **Estorno na fatura:** crédito que não é pagamento vira estorno
   (`markRefunds` em `src/lib/importSelection.ts`): casado com a compra do
   mesmo arquivo, os dois se anulam; avulso, grava `refund`.

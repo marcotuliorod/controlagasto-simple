@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ChevronRight, FileUp, Search } from "lucide-react";
+import { ChevronRight, FileUp, Search, X } from "lucide-react";
 import { LargeTitle } from "@/components/ios";
 import { formatBRL } from "@/lib/currencyUtils";
 import { formatDateBR } from "@/lib/formatters";
@@ -27,8 +27,11 @@ export default function ExpensesVirtualized() {
   const parentRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  // O Raio-X abre a lista já no ciclo (e na conta) que está mostrando.
+  const [params, setParams] = useSearchParams();
+  const [dateFrom, setDateFrom] = useState(() => params.get("de") ?? "");
+  const [dateTo, setDateTo] = useState(() => params.get("ate") ?? "");
+  const accountId = params.get("conta");
 
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
@@ -48,7 +51,7 @@ export default function ExpensesVirtualized() {
   });
 
   const { data: expenses = [], isLoading } = useQuery({
-    queryKey: ["expenses", searchQuery, selectedCategory, dateFrom, dateTo],
+    queryKey: ["expenses", searchQuery, selectedCategory, dateFrom, dateTo, accountId],
     queryFn: async () => {
       const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Não autenticado");
@@ -61,6 +64,10 @@ export default function ExpensesVirtualized() {
 
       if (selectedCategory && selectedCategory !== "all") {
         query = query.eq("category_id", selectedCategory);
+      }
+
+      if (accountId) {
+        query = query.eq("account_id", accountId);
       }
 
       if (dateFrom) {
@@ -97,10 +104,30 @@ export default function ExpensesVirtualized() {
     <div className="mx-auto min-h-screen max-w-2xl pb-8">
       <LargeTitle
         title="Gastos"
-        subtitle={isLoading ? undefined : `${expenses.length} ${expenses.length === 1 ? "gasto" : "gastos"}`}
+        subtitle={
+          isLoading
+            ? undefined
+            : `${expenses.length} ${expenses.length === 1 ? "gasto" : "gastos"} · ${formatBRL(
+                expenses.reduce((sum, e) => sum + Number(e.amount), 0),
+              )}`
+        }
       />
 
       <section className="mx-4 mt-2 space-y-2" aria-label="Filtros">
+        {accountId && (
+          <button
+            type="button"
+            onClick={() => {
+              const next = new URLSearchParams(params);
+              next.delete("conta");
+              setParams(next, { replace: true });
+            }}
+            className="flex min-h-9 items-center gap-1 rounded-full bg-accent px-3 text-[15px] text-accent-foreground"
+          >
+            Só a conta escolhida no Raio-X
+            <X className="h-4 w-4" aria-label="Mostrar todas as contas" />
+          </button>
+        )}
         <div className="relative">
           <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <Input
