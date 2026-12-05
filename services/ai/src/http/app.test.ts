@@ -15,21 +15,25 @@ const STATEMENT_JSON = JSON.stringify({
 });
 
 async function makeToken(payload: Record<string, unknown> = {}, expiresIn = "1h") {
-  return new SignJWT({ sub: "user-123", email: "a@b.com", ...payload })
+  return new SignJWT({ sub: "user-123", email: "a@b.com", role: "authenticated", ...payload })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(expiresIn)
     .sign(new TextEncoder().encode(JWT_SECRET));
 }
 
-function makeApp(provider: FakeProvider, jwtKeys?: Config["jwtKeys"]) {
+function makeApp(
+  provider: FakeProvider,
+  jwtKeys?: Config["jwtKeys"],
+  options?: Parameters<typeof createApp>[1],
+) {
   const config: Config = {
     port: 0,
     jwtKeys: jwtKeys ?? createKeyResolver({ jwtSecret: JWT_SECRET }),
     allowedOrigins: ["http://localhost:8080"],
     provider,
   };
-  return createApp(config);
+  return createApp(config, options);
 }
 
 /*
@@ -217,7 +221,7 @@ describe("verificação de JWT assimétrico", () => {
     const jwks = createLocalJWKSet({ keys: [{ ...jwk, kid, alg: "ES256", use: "sig" }] });
 
     const sign = (payload: Record<string, unknown> = {}) =>
-      new SignJWT({ sub: "user-es256", email: "a@b.com", ...payload })
+      new SignJWT({ sub: "user-es256", email: "a@b.com", role: "authenticated", ...payload })
         .setProtectedHeader({ alg: "ES256", kid })
         .setIssuedAt()
         .setExpirationTime("1h")
@@ -273,5 +277,68 @@ describe("verificação de JWT assimétrico", () => {
 
   it("falha ao montar o resolvedor sem chave nenhuma", () => {
     expect(() => createKeyResolver({})).toThrow(/SUPABASE_URL|SUPABASE_JWT_SECRET/);
+  });
+});
+
+describe("proteções de abuso", () => {
+  const chatBody = {
+    question: "Como economizar?",
+    context: { totalSpent: 100, monthlyGoal: 1000, percentageUsed: 10 },
+  };
+
+  it("recusa a anon key e a service_role: só usuário logado chama IA", async () => {
+    const provider = createFakeProvider({ respondWith: STATEMENT_JSON });
+    const app = makeApp(provider);
+    for (const role of ["anon", "service_role"]) {
+      const response = await app.fetch(statementRequest(await makeToken({ role })));
+      expect(response.status).toBe(401);
+    }
+    expect(provider.calls).toHaveLength(0);
+  });
+
+  it("limita chamadas por usuário e devolve 429 com Retry-After", async () => {
+    const provider = createFakeProvider({ respondWith: "Resposta" });
+    const app = makeApp(provider, undefined, {
+      rateLimits: { chat: { limit: 2, windowMs: 60_000 } },
+    });
+    const token = await makeToken();
+
+    expect((await app.fetch(post("/v1/chat", chatBody, token))).status).toBe(200);
+    expect((await app.fetch(post("/v1/chat", chatBody, token))).status).toBe(200);
+    const blocked = await app.fetch(post("/v1/chat", chatBody, token));
+
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("Retry-After")).toBe("60");
+    expect(provider.calls).toHaveLength(2);
+
+    // Outro usuário não é afetado pela cota do primeiro.
+    const other = await makeToken({ sub: "user-456" });
+    expect((await app.fetch(post("/v1/chat", chatBody, other))).status).toBe(200);
+  });
+
+  it("recusa corpo grande demais antes de ler o JSON", async () => {
+    const provider = createFakeProvider({ respondWith: STATEMENT_JSON });
+    const huge = "A".repeat(12 * 1024 * 1024);
+    const response = await makeApp(provider).fetch(
+      post("/v1/statement", { mimeType: "application/pdf", data: huge }, await makeToken()),
+    );
+    expect(response.status).toBe(413);
+    expect(provider.calls).toHaveLength(0);
+  });
+
+  it("recusa pergunta acima do teto", async () => {
+    const provider = createFakeProvider({ respondWith: "Resposta" });
+    const response = await makeApp(provider).fetch(
+      post("/v1/chat", { ...chatBody, question: "x".repeat(4_001) }, await makeToken()),
+    );
+    expect(response.status).toBe(400);
+    expect(provider.calls).toHaveLength(0);
+  });
+
+  it("envia cabeçalhos de segurança", async () => {
+    const provider = createFakeProvider({ respondWith: STATEMENT_JSON });
+    const response = await makeApp(provider).fetch(new Request("http://localhost/health"));
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
   });
 });

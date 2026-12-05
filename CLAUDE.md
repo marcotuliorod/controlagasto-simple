@@ -364,7 +364,11 @@ Configured in `tsconfig.json` and `vite.config.ts`.
 ### PWA & Offline Support
 
 **Service Worker:** `public/sw.js`
-- Uses Workbox for caching strategies
+- Uses Workbox for caching strategies (só assets, imagens e navegação)
+- **Nunca cacheie resposta do Supabase** (`/rest/`, `/storage/`, `/functions/`):
+  é dado financeiro de uma conta e ficaria no aparelho após o logout. No
+  `SIGNED_OUT`, `src/lib/privateDataCleanup.ts` limpa o React Query e o Cache
+  Storage
 - 5MB max cache size
 - Includes offline fallback page
 - Auto-update prompts configured in `main.tsx`
@@ -489,6 +493,7 @@ For deeper dives into specific features, see:
 - [PWA Setup](docs/pwa-setup.md)
 - [Architecture](docs/architecture.md)
 - [Design System](docs/design-system.md) - visual "vidro": tokens, cores de status, regras do vidro
+- [Segurança](docs/seguranca.md) - controles em vigor, rotina semanal/mensal e achados aceitos
 - [Task Criticality Policy](docs/WORKFLOW.md) - how to scope effort/review by task risk
 - [Revisão de coerência e coesão](docs/revisao-coerencia-coesao.md) - o que foi unificado em 12/2026 e o que ficou pendente
 - [Project State](docs/STATE.md) / [Decision Context](docs/CONTEXT.md) - update at the end of a session

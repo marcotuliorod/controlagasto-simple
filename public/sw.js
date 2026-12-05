@@ -20,62 +20,19 @@ console.log('[Service Worker] 📦 Precaching', manifest.length, 'assets');
 precacheAndRoute(manifest);
 
 /*
- * Origem do Supabase, resolvida em build time a partir da mesma variável que o
- * app usa. Antes o domínio do projeto estava fixo em duas regex aqui — o que
- * significava que trocar de projeto (ou self-hospedar) desligava o cache
- * offline em silêncio, sem erro nenhum.
+ * Nenhuma resposta do Supabase é cacheada aqui, de propósito.
  *
- * Comparar origem + prefixo do caminho, em vez de regex sobre a URL inteira,
- * evita ter que escapar o host e funciona igual para supabase.co, domínio
- * próprio ou 127.0.0.1 em desenvolvimento.
+ * Versões anteriores guardavam `/rest/` (NetworkFirst, 5 min) e `/storage/`
+ * (CacheFirst, 7 dias). Era dado financeiro de uma conta autenticada gravado
+ * no Cache Storage do aparelho: sobrevivia ao logout e, offline, a mesma URL
+ * podia devolver a resposta da conta anterior para quem entrasse depois.
+ * O app não funciona offline sem a API de qualquer forma; o ganho não pagava
+ * o risco (LGPD: minimização e segurança do dado em repouso).
+ *
+ * Os caches antigos são apagados no `activate` abaixo, e também no logout
+ * (src/lib/privateDataCleanup.ts), para limpar aparelhos que já os têm.
  */
-const SUPABASE_ORIGIN = (() => {
-  try {
-    return new URL(import.meta.env.VITE_SUPABASE_URL).origin;
-  } catch {
-    // Sem configuração válida não há o que cachear; as rotas abaixo nunca
-    // casam e o SW segue funcionando para o precache.
-    console.warn('[Service Worker] VITE_SUPABASE_URL ausente ou inválida — cache do Supabase desativado');
-    return null;
-  }
-})();
-
-const isSupabasePath = (prefix) => ({ url }) =>
-  SUPABASE_ORIGIN !== null && url.origin === SUPABASE_ORIGIN && url.pathname.startsWith(prefix);
-
-// Cache Supabase API calls
-registerRoute(
-  isSupabasePath('/rest/'),
-  new NetworkFirst({
-    cacheName: 'supabase-api-cache',
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 50,
-        maxAgeSeconds: 60 * 5, // 5 minutes
-      }),
-      new CacheableResponsePlugin({
-        statuses: [0, 200],
-      }),
-    ],
-  })
-);
-
-// Cache Supabase Storage
-registerRoute(
-  isSupabasePath('/storage/'),
-  new CacheFirst({
-    cacheName: 'supabase-storage-cache',
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 100,
-        maxAgeSeconds: 60 * 60 * 24 * 7, // 7 days
-      }),
-      new CacheableResponsePlugin({
-        statuses: [0, 200],
-      }),
-    ],
-  })
-);
+const PRIVATE_CACHE_NAMES = ['supabase-api-cache', 'supabase-storage-cache'];
 
 // Cache images
 registerRoute(
@@ -115,7 +72,12 @@ self.addEventListener('install', (event) => {
 // Activation event
 self.addEventListener('activate', (event) => {
   console.log('[Service Worker] 🔄 Activate event');
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    Promise.all([
+      self.clients.claim(),
+      ...PRIVATE_CACHE_NAMES.map((name) => caches.delete(name)),
+    ]),
+  );
 });
 
 console.log('[Service Worker] ✅ SW com Workbox carregado');
