@@ -3,6 +3,7 @@
 Redesign da redução de escopo (PR 1B). Referência visual, com todas as telas e o
 protótipo navegável: https://claude.ai/artifact/6XoM9RHFPQSYLY9cQkJRDv. Substitui
 o visual "vidro" (A2-P); as utilitárias de vidro continuam, com a tinta nova.
+O texto das telas segue `docs/guia-de-linguagem.md`.
 
 ## Base
 - **Fundo:** cinza agrupado do iOS no claro (`240 24% 96%`, #F2F2F7), preto no
