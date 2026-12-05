@@ -18,6 +18,13 @@ const actionIcons = {
   DELETE: Trash2,
 };
 
+// O banco grava a ação em inglês (CREATE/UPDATE/DELETE); a tela é em português.
+const ACTION_LABELS: Record<string, string> = {
+  CREATE: "Criação",
+  UPDATE: "Alteração",
+  DELETE: "Exclusão",
+};
+
 const actionColors = {
   CREATE: "bg-success/10 text-success border-success/20",
   UPDATE: "bg-info/10 text-info border-info/20",
@@ -92,7 +99,7 @@ export const AuditLogViewer = ({ log }: AuditLogViewerProps) => {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1">
                 <Badge variant="outline" className="font-mono text-xs">
-                  {log.action}
+                  {ACTION_LABELS[log.action] ?? log.action}
                 </Badge>
                 <span className="text-sm font-medium">{entityLabels[log.entity]}</span>
               </div>
@@ -114,8 +121,10 @@ export const AuditLogViewer = ({ log }: AuditLogViewerProps) => {
             size="sm"
             onClick={() => setShowDetails(true)}
             className="ml-2"
+            aria-label="Ver detalhes da alteração"
+            title="Ver detalhes"
           >
-            <Eye className="h-4 w-4" />
+            <Eye className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       </Card>
@@ -133,7 +142,7 @@ export const AuditLogViewer = ({ log }: AuditLogViewerProps) => {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Ação</p>
-                <Badge className={actionColors[log.action]}>{log.action}</Badge>
+                <Badge className={actionColors[log.action]}>{ACTION_LABELS[log.action] ?? log.action}</Badge>
               </div>
               <div>
                 <p className="text-sm font-medium text-muted-foreground">Entidade</p>

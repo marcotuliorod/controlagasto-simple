@@ -101,6 +101,8 @@ export const FinancialHealthScore = () => {
             size="icon"
             onClick={handleRefresh}
             disabled={calculateScore.isPending}
+            aria-label="Recalcular score"
+            title="Recalcular score"
           >
             <RefreshCw
               className={`h-4 w-4 ${calculateScore.isPending ? "animate-spin" : ""}`}
@@ -158,7 +160,7 @@ export const FinancialHealthScore = () => {
                     {component.value}/{component.max}
                   </span>
                 </div>
-                <Progress value={percentage} className="h-2" />
+                <Progress value={percentage} className="h-2" aria-label={`${component.label}: ${component.value} de ${component.max}`} />
               </div>
             );
           })}

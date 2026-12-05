@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionUser } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,7 @@ import { ContextualInsight } from "@/components/ContextualInsight";
 import { useContextualInsight } from "@/hooks/useContextualInsight";
 import { formatBRL } from "@/lib/currencyUtils";
 import { formatDateBR } from "@/lib/formatters";
+import { formatDateRange } from "@/lib/dateRange";
 
 interface Expense {
   id: string;
@@ -98,7 +99,7 @@ export default function Dashboard() {
         // Query 1: Perfil
         supabase
           .from("profiles")
-          .select("name")
+          .select("name, monthly_goal")
           .eq("id", user.id)
           .single(),
         
@@ -136,7 +137,14 @@ export default function Dashboard() {
 
       // Processar resultados
       if (profile) setUserName(profile.name);
-      if (goal) setMonthlyGoal(Number(goal.total_limit || 0));
+      /*
+       * A meta é gravada por mês (`monthly_goals.month`), mas quem tem ciclo
+       * personalizado passa parte do mês no ciclo ANTERIOR — e o onboarding só
+       * grava a meta do mês em que foi feito. Sem fallback o card mostrava
+       * "R$ 0,00" de meta e "Você ultrapassou sua meta" ao lado de "Ótimo
+       * começo!". O valor do perfil é o mesmo que o usuário informou.
+       */
+      setMonthlyGoal(Number(goal?.total_limit ?? profile?.monthly_goal ?? 0));
 
       // Calcular total do mês
       const totalSpent = (allExpenses || []).reduce((sum, exp) => sum + Number(exp.amount || 0), 0);
@@ -267,20 +275,19 @@ export default function Dashboard() {
     <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-6xl mx-auto space-y-6">
         <header className="card-surface glass bg-card p-6 rounded-md border border-border/50">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Wallet className="w-8 h-8 text-primary" />
-              <div>
+          {/* flex-wrap + min-w-0: no celular o anel de 120px empurrava o
+              cabeçalho para fora do card e aparecia cortado na borda. */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <Wallet className="w-8 h-8 shrink-0 text-primary" aria-hidden="true" />
+              <div className="min-w-0">
                 <h1 className="text-2xl font-medium">{getContextualGreeting(userName)}</h1>
                 <div className="flex items-center gap-2 mt-1">
                   <Calendar className="w-4 h-4 text-muted-foreground" />
                   <p className="text-muted-foreground text-sm">
                     {(() => {
                       const { start, end } = getCurrentCycle();
-                      const startDate = new Date(start);
-                      const endDate = new Date(end);
-                      endDate.setDate(endDate.getDate() - 1);
-                      return `${startDate.toLocaleDateString('pt-BR')} - ${endDate.toLocaleDateString('pt-BR')}`;
+                      return formatDateRange(start, end);
                     })()}
                   </p>
                   {hasCustomCycle && (
@@ -291,7 +298,11 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
-            <AnimatedProgress value={Math.min(progressPercent, 100)} size="md" />
+            <AnimatedProgress
+              value={Math.min(progressPercent, 100)}
+              size="md"
+              label={`Meta do ciclo: ${Math.round(progressPercent)}% usada`}
+            />
           </div>
         </header>
         {notifications.length > 0 && (
@@ -339,12 +350,17 @@ export default function Dashboard() {
               </span>
             </div>
             <div className="relative">
-              <Progress value={Math.min(progressPercent, 100)} className="h-4" />
+              <Progress
+                value={Math.min(progressPercent, 100)}
+                className="h-4"
+                aria-label="Gasto do ciclo em relação à meta"
+              />
               <div
                 className={`absolute top-0 left-0 h-4 rounded-full transition-all ${progressColor}`}
                 style={{ width: `${Math.min(progressPercent, 100)}%` }}
               />
             </div>
+            {monthlyGoal > 0 && (
             <div className="flex items-center justify-between">
               <p className="text-sm font-medium">
                 {progressMessage.icon} {getContextualMessage(progressPercent, daysLeft)}
@@ -353,7 +369,15 @@ export default function Dashboard() {
                 {progressPercent.toFixed(0)}%
               </Badge>
             </div>
-            {remaining >= 0 ? (
+            )}
+            {monthlyGoal <= 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Você ainda não definiu uma meta para este ciclo.{" "}
+                <Link to="/account/profile" className="text-primary underline underline-offset-2">
+                  Definir meta
+                </Link>
+              </p>
+            ) : remaining >= 0 ? (
               <p className="text-sm text-success">
                 Você ainda tem {formatBRL(remaining)} disponíveis
               </p>

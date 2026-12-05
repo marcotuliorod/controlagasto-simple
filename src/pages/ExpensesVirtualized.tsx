@@ -29,7 +29,7 @@ import { toast } from "sonner";
 import { useExpensesRealtime } from "@/hooks/useExpensesRealtime";
 import { AdvancedFilters, type FilterValues } from "@/components/AdvancedFilters";
 import { formatBRL } from "@/lib/currencyUtils";
-import { formatDateBR } from "@/lib/formatters";
+import { formatDateBR, formatPaymentMethod } from "@/lib/formatters";
 
 export default function ExpensesVirtualized() {
   const navigate = useNavigate();
@@ -292,7 +292,7 @@ export default function ExpensesVirtualized() {
                             <p className="text-sm text-muted-foreground">
                               {expense.categories?.name} •{" "}
                               {formatDateBR(expense.date)}
-                              {expense.payment_method && ` • ${expense.payment_method}`}
+                              {expense.payment_method && ` • ${formatPaymentMethod(expense.payment_method)}`}
                             </p>
                             {expense.notes && (
                               <p className="text-sm text-muted-foreground mt-1">

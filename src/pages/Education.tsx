@@ -88,7 +88,7 @@ export default function Education() {
               {completedCount} de {content.length}
             </span>
           </div>
-          <Progress value={progressPercentage} className="h-2" />
+          <Progress value={progressPercentage} className="h-2" aria-label="Progresso nos módulos de educação" />
         </CardContent>
       </Card>
 

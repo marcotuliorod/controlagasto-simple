@@ -14,6 +14,8 @@ import { useImportTransactions, ClassifiedTransaction, ColumnMapping } from "@/h
 import { useAccounts } from "@/hooks/useAccounts";
 import { ArrowLeft, FileSpreadsheet, Loader2 } from "lucide-react";
 import { triggerCelebration } from "@/components/feedback/Celebration";
+
+const LAST_IMPORT_ACCOUNT_KEY = 'import-last-account-id';
 // Simplified bank info from API (without patterns regex)
 interface DetectedBankInfo {
   name: string;
@@ -40,11 +42,25 @@ export default function ImportTransactions() {
   const [detectedBank, setDetectedBank] = useState<DetectedBankInfo | null>(null);
   const [showTransferReview, setShowTransferReview] = useState(false);
 
+  /*
+   * Conta de destino padrão. Antes era `accounts[0]` — por ordem de criação,
+   * a "Dinheiro" que o banco cria sozinho para todo usuário novo. Extrato e
+   * fatura nunca são da carteira, então o import ia parar na conta errada a
+   * menos que a pessoa reparasse no seletor. Ordem de preferência: a última
+   * conta usada aqui, a conta mais recente que não é carteira (a que a pessoa
+   * cadastrou no onboarding), e só então a primeira.
+   */
   useEffect(() => {
-    if (accounts && accounts.length > 0 && !accountId) {
-      setAccountId(accounts[0].id);
-    }
+    if (!accounts || accounts.length === 0 || accountId) return;
+    const lastUsed = localStorage.getItem(LAST_IMPORT_ACCOUNT_KEY);
+    const remembered = accounts.find((a) => a.id === lastUsed);
+    const notWallet = [...accounts].reverse().find((a) => a.type !== 'wallet');
+    setAccountId((remembered ?? notWallet ?? accounts[0]).id);
   }, [accounts, accountId]);
+
+  useEffect(() => {
+    if (accountId) localStorage.setItem(LAST_IMPORT_ACCOUNT_KEY, accountId);
+  }, [accountId]);
 
   const handleFileSelect = async (file: File) => {
     setSelectedFile(file);
@@ -141,7 +157,7 @@ export default function ImportTransactions() {
   return (
     <div className="container max-w-4xl py-6 space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Voltar">
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div>
@@ -163,9 +179,9 @@ export default function ImportTransactions() {
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-2">
-              <Label>Conta de destino</Label>
+              <Label htmlFor="import-account">Conta de destino</Label>
               <Select value={accountId} onValueChange={setAccountId}>
-                <SelectTrigger>
+                <SelectTrigger id="import-account">
                   <SelectValue placeholder="Selecione uma conta..." />
                 </SelectTrigger>
                 <SelectContent>

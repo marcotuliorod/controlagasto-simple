@@ -32,6 +32,7 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
         onChange={(e) => setMessage(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Digite sua mensagem..."
+        aria-label="Mensagem para o assistente"
         className="min-h-[60px] max-h-[120px] resize-none"
         disabled={disabled}
       />
@@ -40,8 +41,9 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
         disabled={!message.trim() || disabled}
         size="icon"
         className="h-[60px] w-[60px] shrink-0"
+        aria-label="Enviar mensagem"
       >
-        <Send className="h-5 w-5" />
+        <Send className="h-5 w-5" aria-hidden="true" />
       </Button>
     </div>
   );

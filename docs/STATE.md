@@ -16,6 +16,21 @@ Desacoplamento da plataforma Lovable (objetivo 1.1), fases 0-6 concluídas no br
 
 Antes disso, `.planning/ROADMAP.md` Fases 1-4 (onboarding etc.) já estavam completas.
 
+## Auditoria de UX/UI e usabilidade E2E (05/12/2026)
+
+Relatório completo em `docs/ux-audit/RELATORIO.md` (26 achados, com prints).
+Corrigidos: datas com um dia a menos no fuso do Brasil (`new Date("YYYY-MM-DD")`
+é UTC — use `formatDateBR`/`parseDateOnly`/`todayISO` de `src/lib/formatters.ts`),
+meta R$ 0,00 no dashboard para ciclo personalizado (fallback para
+`profiles.monthly_goal`), relatório abrindo no mês civil, moeda `R$ 5000.00`
+(use `formatBRL`), exportação fora da tela no celular, mensagem que comemorava
+o estouro da meta, importação sugerindo a conta "Dinheiro", erros de login em
+inglês e um lote de acessibilidade (nomes de botão, progresso, h1 único,
+contraste). Novo `e2e/usability.spec.ts` trava essas regressões.
+Pendentes (recomendações 17–26 do relatório): card do PWA intrusivo, dicas
+sobrepostas, primeira impressão do usuário novo, contas criadas em dobro no
+cadastro (exige migration), tema por horário.
+
 ## Performance — frontend, banco, edge functions e IA (05/12/2026)
 
 Análise feita com build + rollup-visualizer, Performance Advisor do Supabase,

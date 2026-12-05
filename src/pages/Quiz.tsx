@@ -157,7 +157,7 @@ const Quiz = () => {
           <span>Questão {currentQuestionIndex + 1} de {totalQuestions}</span>
           <span>{Math.round(progress)}% concluído</span>
         </div>
-        <Progress value={progress} className="h-2" />
+        <Progress value={progress} className="h-2" aria-label="Progresso do quiz" />
       </div>
 
       {/* Question Card */}

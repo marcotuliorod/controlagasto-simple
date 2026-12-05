@@ -28,7 +28,9 @@ export default function AppLayout({ children }: AppLayoutProps) {
           {/* Mobile trigger */}
           <header className="glass-strong md:hidden sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-card/95 backdrop-blur px-4">
             <SidebarTrigger aria-label="Abrir menu de navegação" />
-            <h1 className="text-sm font-semibold">Entenda Gastos</h1>
+            {/* Não é <h1>: cada página já tem o seu, e dois h1 por tela
+                confundem a navegação por títulos do leitor de tela. */}
+            <span className="text-sm font-semibold">Entenda Gastos</span>
           </header>
 
           {/* Page content */}
