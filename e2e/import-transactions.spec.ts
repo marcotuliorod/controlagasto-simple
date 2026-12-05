@@ -132,7 +132,7 @@ test.describe('Importação de extrato', () => {
     // 2 gastos, 1 entrada (o crédito), 0 duplicados.
     await expect(page.getByRole('tab', { name: /Gastos/ })).toContainText('2');
     await expect(page.getByRole('tab', { name: /Entradas/ })).toContainText('1');
-    await expect(page.getByRole('tab', { name: /Duplicados/ })).toContainText('0');
+    await expect(page.getByRole('tab', { name: /Revisar/ })).toContainText('0');
 
     await page.getByRole('button', { name: 'Continuar para Resumo' }).click();
 
@@ -222,8 +222,8 @@ test.describe('Importação de extrato', () => {
     // 77POKER, que entram como estorno e abatem o gasto.
     await expect(page.getByRole('tab', { name: /Gastos/ })).toContainText('3');
     await expect(page.getByRole('tab', { name: /Entradas/ })).toContainText('4');
+    // Revisar conta o que espera decisão: as 6 transferências, sem duplicata.
     await expect(page.getByRole('tab', { name: /Revisar/ })).toContainText('6');
-    await expect(page.getByRole('tab', { name: /Duplicados/ })).toContainText('0');
 
     await page.getByRole('button', { name: 'Continuar para Resumo' }).click();
 
@@ -268,7 +268,11 @@ test.describe('Importação de extrato', () => {
       `${data};${token} PADARIA CONTA;-20,00`,
     ]);
     await expect(page.getByRole('tab', { name: /Gastos/ })).toContainText('1');
-    await expect(page.getByText(/Ficam de fora: 1 linha/)).toBeVisible();
+    // O pagamento de fatura não espera decisão: Revisar fica em zero e ele
+    // aparece só na seção "Não entram na conta".
+    await expect(page.getByRole('tab', { name: /Revisar/ })).toContainText('0');
+    await page.getByRole('tab', { name: /Revisar/ }).click();
+    await expect(page.getByText(/PAGAMENTO DE FATURA/i).first()).toBeVisible();
     await confirmarImportacao(page);
 
     // Fatura do cartão do mesmo mês: os itens entram um a um.
@@ -313,5 +317,37 @@ test.describe('Importação de extrato', () => {
     await expect(
       page.getByRole('row', { name: new RegExp(token, 'i') }).getByRole('combobox'),
     ).toContainText('Lazer');
+  });
+
+  /*
+   * Revisão da UX no PR 104: a prévia quebrava em 360 pt (abas com contador,
+   * "Revisar transferências" e "Cancelar" fora da tela). Com uma transferência
+   * e uma duplicata, nada sai da largura e o rodapé conta os dois.
+   */
+  test('prévia cabe em 360 pt com transferência e duplicata', async ({ page }) => {
+    const token = tokenUnico();
+    const data = hojeBR();
+    const mercado = `${data};${token} MERCADO TELA;-12,30`;
+
+    await enviarCsv(page, 'extrato-tela-1.csv', [mercado]);
+    await confirmarImportacao(page);
+
+    await page.setViewportSize({ width: 360, height: 780 });
+    await enviarCsv(page, 'extrato-tela-2.csv', [mercado, `${data};PIX ENVIADO ${token} FULANO;-40,00`]);
+
+    // Com pendência, abre em Revisar.
+    await expect(page.getByRole('tab', { name: /Revisar/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /Revisar/ })).toContainText('2');
+    await expect(page.getByText('2 itens ficam de fora até você decidir.')).toBeVisible();
+
+    const controles = page.locator('[role="tab"], button:visible');
+    const caixas = await controles.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { texto: (el.textContent ?? '').trim().slice(0, 30), esquerda: r.left, direita: r.right };
+      }),
+    );
+    const fora = caixas.filter((c) => c.esquerda < 0 || c.direita > 360);
+    expect(fora).toEqual([]);
   });
 });

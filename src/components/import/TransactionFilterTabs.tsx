@@ -1,6 +1,4 @@
-import { useState, useMemo } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
+import React, { useState, useMemo } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -12,6 +10,8 @@ import { ptBR } from "date-fns/locale";
 import type { ClassifiedTransaction } from "@/hooks/useImportTransactions";
 import type { TransactionClassification } from "@/lib/bankPatterns";
 import { movementKind } from "@/lib/importSelection";
+import { formatDateBR } from "@/lib/formatters";
+import { ListRow, SegmentedControl } from "@/components/ios";
 
 interface TransactionFilterTabsProps {
   transactions: ClassifiedTransaction[];
@@ -43,17 +43,13 @@ export function TransactionFilterTabs({
   }, [transactions]);
 
   // Com transferência pendente, a revisão abre direto em Revisar (UX, M4).
-  const [activeTab, setActiveTab] = useState(() => (grouped.needsReview.length > 0 ? "review" : "expenses"));
+  const [activeTab, setActiveTab] = useState<Tab>(() =>
+    grouped.needsReview.length > 0 ? "review" : "expenses",
+  );
 
-  const refundPairs = transactions.filter(t => t.refund && t.refundPair !== undefined).length;
-  const leftOut = [
-    grouped.notImported.length > 0 &&
-      `${grouped.notImported.length} ${grouped.notImported.length === 1 ? "linha" : "linhas"} que não são gasto nem entrada (pagamento de fatura, saldo, repasse)`,
-    grouped.duplicates.length > 0 &&
-      `${grouped.duplicates.length} ${grouped.duplicates.length === 1 ? "possível duplicata" : "possíveis duplicatas"}`,
-    refundPairs > 0 &&
-      `${refundPairs} ${refundPairs === 1 ? "compra estornada" : "compras estornadas"} na própria fatura`,
-  ].filter(Boolean) as string[];
+  // O que espera decisão: transferência pendente e possível duplicata.
+  // Pagamento de fatura e saldo não contam: a explicação fica na seção.
+  const pending = grouped.needsReview.length + grouped.duplicates.length;
 
   const selectedExpenses = grouped.expenses.filter(t => t.selected !== false).length;
   const totalAmount = grouped.expenses
@@ -126,6 +122,11 @@ export function TransactionFilterTabs({
     }
   };
 
+  const entryLabel = (tx: ClassifiedTransaction) =>
+    tx.refund
+      ? tx.refundPair !== undefined ? 'Estorno da compra' : 'Estorno'
+      : getClassificationLabel(tx.classification || '');
+
   const allExpensesSelected = grouped.expenses.length > 0 && 
     grouped.expenses.every(t => t.selected !== false);
 
@@ -170,28 +171,22 @@ export function TransactionFilterTabs({
         </div>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="expenses" className="gap-1">
-            Gastos
-            <Badge variant="outline" className="ml-1">{grouped.expenses.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="entries" className="gap-1">
-            Entradas
-            <Badge variant="outline" className="ml-1">{grouped.entries.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="review" className="gap-1">
-            Revisar
-            <Badge variant="outline" className="ml-1">{grouped.needsReview.length + grouped.notImported.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="duplicates" className="gap-1">
-            Duplicados
-            <Badge variant="outline" className="ml-1">{grouped.duplicates.length}</Badge>
-          </TabsTrigger>
-        </TabsList>
+      {/* Três segmentos sem badge: cabem em 360 pt (UX, revisão do PR 104).
+          Duplicados virou seção de Revisar. */}
+      <SegmentedControl<Tab>
+        label="Transações do arquivo"
+        value={activeTab}
+        onChange={setActiveTab}
+        options={[
+          { value: "expenses", label: `Gastos · ${grouped.expenses.length}` },
+          { value: "entries", label: `Entradas · ${grouped.entries.length}` },
+          { value: "review", label: `Revisar · ${pending}` },
+        ]}
+      />
 
-        <TabsContent value="expenses" className="mt-4">
-          <div className="flex items-center justify-between mb-4">
+      {activeTab === "expenses" && (
+        <div role="tabpanel" aria-label="Gastos">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-muted-foreground">
               O que conta como gasto do ciclo
             </p>
@@ -200,7 +195,7 @@ export function TransactionFilterTabs({
               size="sm"
               onClick={() => handleSelectAllExpenses(!allExpensesSelected)}
             >
-              {allExpensesSelected ? 'Desmarcar Todas' : 'Selecionar Todas'}
+              {allExpensesSelected ? 'Desmarcar todas' : 'Selecionar todas'}
             </Button>
           </div>
           
@@ -211,210 +206,123 @@ export function TransactionFilterTabs({
             onSelectRow={handleSelectExpense}
             onCategoryChange={handleCategoryChange}
           />
-        </TabsContent>
+        </div>
+      )}
 
-        <TabsContent value="entries" className="mt-4">
+      {activeTab === "entries" && (
+        <div role="tabpanel" aria-label="Entradas">
           <p className="text-sm text-muted-foreground mb-4">
             Renda, aportes e estornos. Não contam como gasto: servem para mostrar quanto entrou e quanto sobrou. Estorno sem a compra no arquivo abate o gasto do ciclo.
           </p>
+          <RowList empty="Nenhuma entrada neste arquivo">
+            {grouped.entries.map((tx) => (
+              <ListRow
+                key={tx.originalRow}
+                leading={
+                  <Checkbox
+                    checked={tx.selected === true}
+                    onCheckedChange={() => handleSelectExpense(tx.originalRow!)}
+                    aria-label={`Importar ${tx.merchant}`}
+                  />
+                }
+                title={tx.merchant || tx.description}
+                subtitle={`${entryLabel(tx)} · ${formatDateBR(tx.date)}`}
+                value={formatBRL(tx.amount)}
+              />
+            ))}
+          </RowList>
+        </div>
+      )}
 
-          <div className="border rounded-lg overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12"><span className="sr-only">Importar</span></TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Data</TableHead>
-                  <TableHead>Descrição</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {grouped.entries.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                      Nenhuma entrada neste arquivo
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  grouped.entries.map((tx) => (
-                    <TableRow key={tx.originalRow}>
-                      <TableCell>
-                        <Checkbox
-                          checked={tx.selected === true}
-                          onCheckedChange={() => handleSelectExpense(tx.originalRow!)}
-                          aria-label={`Importar ${tx.merchant}`}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {getClassificationIcon(tx.classification || '')}
-                          <span className="text-sm">
-                            {tx.refund
-                              ? tx.refundPair !== undefined ? 'Estorno da compra' : 'Estorno'
-                              : getClassificationLabel(tx.classification || '')}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {format(parseISO(tx.date), 'dd/MM/yyyy', { locale: ptBR })}
-                      </TableCell>
-                      <TableCell>
-                        <p className="truncate max-w-[200px]">{tx.description}</p>
-                      </TableCell>
-                      <TableCell className="text-right font-mono">
-                        {formatBRL(tx.amount)}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="review" className="mt-4">
-          <div className="flex items-center justify-between mb-4">
+      {activeTab === "review" && (
+        <div role="tabpanel" aria-label="Revisar" className="space-y-6">
+          <section className="space-y-3">
+            <h3 className="text-[15px] font-semibold">Transferências</h3>
             <p className="text-sm text-muted-foreground">
-              Transferências que podem ser despesas ou movimentações internas
+              Podem ser gasto ou dinheiro passando entre contas suas. Ficam de fora até você decidir.
             </p>
             {grouped.needsReview.length > 0 && (
-              <Button onClick={onOpenTransferReview}>
-                Revisar Transferências
+              <Button variant="tinted" className="h-auto min-h-[var(--control-h)] w-full whitespace-normal py-2" onClick={onOpenTransferReview}>
+                Revisar transferências
               </Button>
             )}
-          </div>
-          
-          <div className="border rounded-lg overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Data</TableHead>
-                  <TableHead>Descrição</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {grouped.needsReview.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                      Nenhuma transferência para revisar
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  grouped.needsReview.map((tx, idx) => (
-                    <TableRow key={idx} className="bg-warning/10 dark:bg-warning/[0.14]">
-                      <TableCell className="whitespace-nowrap">
-                        {format(parseISO(tx.date), 'dd/MM/yyyy', { locale: ptBR })}
-                      </TableCell>
-                      <TableCell>
-                        <p className="font-medium">{tx.merchant}</p>
-                        <p className="text-xs text-muted-foreground truncate max-w-[200px]">
-                          {tx.description}
-                        </p>
-                      </TableCell>
-                      <TableCell className="text-right font-mono">
-                        {formatBRL(tx.amount)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-warning">
-                          <ArrowRightLeft className="h-3 w-3 mr-1" />
-                          Pendente
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          {grouped.notImported.length > 0 && (
-            <div className="mt-6 space-y-2">
+            <RowList empty="Nenhuma transferência para revisar">
+              {grouped.needsReview.map((tx, idx) => (
+                <ListRow
+                  key={tx.originalRow ?? idx}
+                  leading={<ArrowRightLeft className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />}
+                  title={tx.merchant || tx.description}
+                  subtitle={`Pendente · ${formatDateBR(tx.date)}`}
+                  value={formatBRL(tx.amount)}
+                />
+              ))}
+            </RowList>
+          </section>
+
+          {grouped.duplicates.length > 0 && (
+            <section className="space-y-3">
+              <h3 className="text-[15px] font-semibold">Possíveis duplicatas</h3>
               <p className="text-sm text-muted-foreground">
-                Não entram na conta: pagamento de fatura (os gastos vêm da própria fatura), saldos e repasses.
+                Parecem já estar no app. Ficam de fora.
               </p>
-              <div className="border rounded-lg overflow-hidden">
-                <Table>
-                  <TableBody>
-                    {grouped.notImported.map((tx) => (
-                      <TableRow key={tx.originalRow} className="bg-muted/30">
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            {getClassificationIcon(tx.classification || '')}
-                            <span className="text-sm">{getClassificationLabel(tx.classification || '')}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap">
-                          {format(parseISO(tx.date), 'dd/MM/yyyy', { locale: ptBR })}
-                        </TableCell>
-                        <TableCell>
-                          <p className="truncate max-w-[200px]">{tx.description}</p>
-                        </TableCell>
-                        <TableCell className="text-right font-mono">{formatBRL(tx.amount)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
+              <RowList>
+                {grouped.duplicates.map((tx, idx) => (
+                  <ListRow
+                    key={tx.originalRow ?? idx}
+                    leading={<AlertTriangle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />}
+                    title={tx.merchant || tx.description}
+                    subtitle={formatDateBR(tx.date)}
+                    value={formatBRL(tx.amount)}
+                  />
+                ))}
+              </RowList>
+            </section>
           )}
-        </TabsContent>
 
-        <TabsContent value="duplicates" className="mt-4">
-          <p className="text-sm text-muted-foreground mb-4">
-            Transações que podem já existir no sistema
-          </p>
-          
-          <div className="border rounded-lg overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Data</TableHead>
-                  <TableHead>Descrição</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Motivo</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {grouped.duplicates.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                      Nenhuma duplicata encontrada
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  grouped.duplicates.map((tx, idx) => (
-                    <TableRow key={idx} className="bg-destructive/10 dark:bg-destructive/[0.14]">
-                      <TableCell className="whitespace-nowrap">
-                        {format(parseISO(tx.date), 'dd/MM/yyyy', { locale: ptBR })}
-                      </TableCell>
-                      <TableCell>
-                        <p className="font-medium">{tx.merchant}</p>
-                      </TableCell>
-                      <TableCell className="text-right font-mono">
-                        {formatBRL(tx.amount)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1 text-destructive">
-                          <AlertTriangle className="h-3 w-3" />
-                          <span className="text-xs">{tx.duplicateReason}</span>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </TabsContent>
-      </Tabs>
+          {grouped.notImported.length > 0 && (
+            <section className="space-y-3">
+              <h3 className="text-[15px] font-semibold">Não entram na conta</h3>
+              <p className="text-sm text-muted-foreground">
+                Pagamento de fatura (os gastos vêm da própria fatura), saldos e repasses.
+              </p>
+              <RowList>
+                {grouped.notImported.map((tx, idx) => (
+                  <ListRow
+                    key={tx.originalRow ?? idx}
+                    leading={<span className="shrink-0" aria-hidden="true">{getClassificationIcon(tx.classification || '')}</span>}
+                    title={tx.merchant || tx.description}
+                    subtitle={`${getClassificationLabel(tx.classification || '')} · ${formatDateBR(tx.date)}`}
+                    value={formatBRL(tx.amount)}
+                  />
+                ))}
+              </RowList>
+            </section>
+          )}
+        </div>
+      )}
 
-      {leftOut.length > 0 && (
+      {pending > 0 && (
         <p className="text-[13px] leading-[18px] text-muted-foreground">
-          Ficam de fora: {leftOut.join("; ")}. Veja em Revisar e Duplicados.
+          {pending === 1
+            ? "1 item fica de fora até você decidir."
+            : `${pending} itens ficam de fora até você decidir.`}
         </p>
       )}
+    </div>
+  );
+}
+
+type Tab = "expenses" | "entries" | "review";
+
+/** Lista agrupada no lugar das tabelas: no celular a 3ª coluna cortava. */
+function RowList({ children, empty }: { children: React.ReactNode; empty?: string }) {
+  const items = React.Children.toArray(children);
+  if (items.length === 0) {
+    return empty ? <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p> : null;
+  }
+  return (
+    <div className="flex flex-col overflow-hidden rounded-lg border [&>*+*]:border-t-[0.5px] [&>*+*]:border-border">
+      {items}
     </div>
   );
 }

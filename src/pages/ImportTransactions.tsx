@@ -253,11 +253,12 @@ export default function ImportTransactions() {
               onOpenTransferReview={() => setShowTransferReview(true)}
             />
 
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={handleReset}>Cancelar</Button>
-              <Button onClick={() => setStep('summary')}>
+            {/* Em coluna: lado a lado, "Cancelar" saía da tela em 360 pt. */}
+            <div className="flex flex-col gap-2">
+              <Button className="w-full" onClick={() => setStep('summary')}>
                 Continuar para Resumo
               </Button>
+              <Button variant="ghost" className="w-full" onClick={handleReset}>Cancelar</Button>
             </div>
           </CardContent>
         </Card>
