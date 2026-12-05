@@ -202,14 +202,17 @@ const onSubmit = profileForm.handleSubmit(async (values) => {
 - `process-import-file` - Bank statement import (CSV/OFX determinístico; PDF em camadas)
 - `generate-insights` - AI-powered spending analysis
 - `delete-account` - Full user data purge
-- `export-data` - Generate Excel exports
-- `export-pdf` - Generate PDF reports
+
+As exportações (`export-data`, `export-pdf`) saíram no PR do Raio-X.
 
 **Calling Edge Functions:**
 ```typescript
-const { data, error } = await supabase.functions.invoke("process-import-file", {
-  body: { fileContent, fileName }
-});
+// process-import-file recebe multipart/form-data com o arquivo cru
+// (file, fileType, mapping opcional); teto de tamanho no cliente e na function.
+const form = new FormData();
+form.append("file", file);
+form.append("fileType", "csv");
+const { data, error } = await supabase.functions.invoke("process-import-file", { body: form });
 ```
 
 **CORS:** importe `corsHeaders` de `../_shared/cors.ts`; não declare cópia local.
@@ -284,12 +287,13 @@ Ver `services/ai/README.md` e `docs/LGPD-IA.md`.
 
 **E2E Test Suites:**
 1. Authentication flow (`auth.spec.ts`)
-2. Expense list & edit (`expense-crud.spec.ts`) — criação saiu com o lançamento manual
-3. Reports with billing cycle (`reports-cycle.spec.ts`)
-4. PDF/CSV/XLSX export (`export-pdf.spec.ts`)
-5. AI insights (`insights.spec.ts`)
-6. Importação de extrato (`import-transactions.spec.ts`) — a única entrada de gasto
-7. Isolamento das funções RPC (`rpc-isolation.spec.ts`)
+2. Gastos: listar, editar e excluir (`expense-crud.spec.ts`) — criação saiu com o lançamento manual
+3. AI insights (`insights.spec.ts`)
+4. Importação de extrato (`import-transactions.spec.ts`) — a única entrada de gasto;
+   inclui extrato + fatura do mesmo mês sem duplicar o cartão e categoria
+   corrigida valendo na importação seguinte (issue #97)
+5. Isolamento das funções RPC (`rpc-isolation.spec.ts`)
+6. Usabilidade (`usability.spec.ts`) — inclui o Raio-X a 360x780 com R$ 12.345,67
 
 Fora da lista: `auth.setup.ts` não é suíte, é o projeto `setup` do
 `playwright.config.ts` — cria a conta e grava o `storageState` que todas as
@@ -307,7 +311,8 @@ continua sem rede de proteção E2E.
 **Multi-Account Support:**
 - Users can have multiple `accounts` (Wallet, Bank, Credit Card, etc.)
 - Expenses are linked to accounts via `account_id`
-- Account dashboard available at `/accounts/:accountId`
+- O painel por conta (`/accounts/:accountId`) saiu no PR do Raio-X; a rota
+  redireciona para `/accounts`.
 
 **O que cada linha importada vira:**
 - A decisão acontece **na importação**, não depois: `process-import-file`
@@ -334,22 +339,27 @@ continua sem rede de proteção E2E.
   palavras-chave.
 - **Conta:** o seletor da importação começa em "Pelo banco do arquivo"; a
   conta com o nome do banco detectado é usada ou criada na hora.
-- **Resumo do ciclo:** `get_cycle_summary(p_reference_date)` (SECURITY
-  INVOKER) devolve gasto, entradas, aportes, sobra, parcelas a vencer e
-  gasto por categoria do ciclo numa ida só.
+- **Resumo do ciclo (Raio-X):** `get_cycle_summary(p_reference_date)`
+  (SECURITY INVOKER) devolve gasto (menos estornos), entradas, aportes,
+  sobra, parcelas a vencer, parcelas dos próximos 3 ciclos, renda média de 3
+  ciclos, sinais de fatura ausente e gasto por categoria numa ida só. O que a
+  tela mostra ou esconde (sobra só com renda, comprometimento, aviso de
+  fatura) está em `src/lib/cycleSummary.ts`.
+- **Estorno na fatura:** crédito que não é pagamento vira estorno
+  (`markRefunds` em `src/lib/importSelection.ts`): casado com a compra do
+  mesmo arquivo, os dois se anulam; avulso, grava `refund`.
 - As colunas `is_transfer` e `transfer_pair_id` existem no schema mas **nada
   as escreve nem lê**; não filtre por elas achando que estão preenchidas.
 
-**Category Goals:** tabela `category_goals` sem uso; a tela que a usa sai no
-PR do Raio-X e a tabela na limpeza do banco. Os alertas de meta saíram.
+**Category Goals:** tabela `category_goals` sem uso desde o PR do Raio-X; sai
+na limpeza do banco. Os alertas de meta saíram.
 
 **Audit Logs:** os triggers ainda gravam em `audit_logs`, mas não há tela.
 Triggers e tabela saem na limpeza do banco.
 
-**Financial Health Score:**
-- Calculated monthly via `calculate_financial_health_score()` RPC
-- Components: budget_adherence, savings_rate, expense_consistency
-- Stored in `financial_health_scores` table
+**Financial Health Score:** a tela saiu no PR do Raio-X. A função
+`calculate_financial_health_score()` e a tabela `financial_health_scores`
+saem na limpeza do banco; nada no app as chama.
 
 ### Environment Variables
 

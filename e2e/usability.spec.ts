@@ -1,19 +1,18 @@
 import { test, expect, type Page } from '@playwright/test';
-import { TEST_USER, waitForPageLoad } from './fixtures/test-data';
+import { waitForPageLoad } from './fixtures/test-data';
 
 /**
  * Usabilidade e acessibilidade básicas — achados da auditoria de UX de dez/2026.
  *
  * Cada teste trava uma regressão que já esteve em produção:
  * - valor em formato americano ("R$ 5000.00") no dashboard e nas listas;
- * - botões de exportação do relatório fora da tela no celular;
- * - relatório abrindo no mês civil em vez do ciclo de faturamento;
+ * - valor de cinco dígitos estourando os números do Raio-X a 360px;
  * - botões só de ícone sem nome para leitor de tela;
  * - dois <h1> por página (o do cabeçalho mobile + o da página);
  * - erro de login em inglês ("Invalid login credentials").
  *
- * Roda nos dois projetos do CI (chromium e Mobile Chrome), então o teste de
- * layout do relatório só faz sentido no viewport estreito e se pula no largo.
+ * Roda nos dois projetos do CI (chromium e Mobile Chrome); o teste do Raio-X
+ * fixa o viewport em 360x780 nos dois.
  */
 
 /** Valor monetário em formato americano: "R$ 1234.56" ou "R$ 0.00". */
@@ -53,13 +52,49 @@ test.describe('Usabilidade e acessibilidade', () => {
     });
   });
 
-  test('dashboard mostra valores no formato brasileiro', async ({ page }) => {
+  test('Raio-X mostra valores no formato brasileiro e cabe em 360px', async ({ page }) => {
+    // Resumo fixo: o teste é de layout, não de cálculo (o cálculo tem teste
+    // em src/lib/cycleSummary.test.ts). Valor de cinco dígitos é o caso que
+    // estourava o cartão na revisão de UX (A2).
+    await page.route('**/rest/v1/rpc/get_cycle_summary', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          start_date: '2026-11-05',
+          end_date: '2026-12-05',
+          total_spent: 12345.67,
+          expense_count: 42,
+          previous_total_spent: 11000,
+          income: 15432.1,
+          invested: 1000,
+          left_over: 2086.43,
+          installments_ahead: 12345.67,
+          installments_next_3_cycles: 3000,
+          average_income_3_cycles: 15000,
+          income_cycles: 3,
+          has_card_account: true,
+          has_card_expenses: true,
+          by_category: [
+            { category_id: null, name: 'Alimentação com um nome de categoria bem comprido', color: '#f97316', icon: null, total: 12345.67, count: 42 },
+          ],
+        }),
+      }),
+    );
+    await page.setViewportSize({ width: 360, height: 780 });
     await page.goto('/dashboard');
     await waitForPageLoad(page);
 
-    const meta = page.getByText(/Gasto atual/).locator('..');
-    await expect(meta).toContainText('R$ 5.000,00', { timeout: 15000 });
+    const numeros = page.getByRole('region', { name: 'Números do ciclo' });
+    await expect(numeros).toContainText('R$ 12.345,67', { timeout: 15000 });
     await expect(page.locator('main')).not.toContainText(VALOR_FORMATO_EN);
+
+    const largura = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(largura, 'a página rola na horizontal').toBeLessThanOrEqual(360);
+    for (const valor of await numeros.getByText(/^R\$/).all()) {
+      const caixa = (await valor.boundingBox())!;
+      expect(caixa.x + caixa.width, 'valor sai da tela').toBeLessThanOrEqual(360);
+    }
   });
 
   test('lista de despesas não exibe valor nem forma de pagamento crus', async ({ page }) => {
@@ -71,40 +106,7 @@ test.describe('Usabilidade e acessibilidade', () => {
     await expect(main).not.toContainText(/credit_card|debit_card/);
   });
 
-  test('relatório abre no ciclo de faturamento atual', async ({ page }) => {
-    await page.goto('/reports');
-    await waitForPageLoad(page);
-
-    // Mesma regra de getCurrentBillingCycle(): antes do dia do ciclo, o ciclo
-    // vigente começou no mês anterior.
-    const hoje = new Date();
-    const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), TEST_USER.billingCycleDay);
-    if (hoje.getDate() < TEST_USER.billingCycleDay) inicio.setMonth(inicio.getMonth() - 1);
-    const esperado = [
-      inicio.getFullYear(),
-      String(inicio.getMonth() + 1).padStart(2, '0'),
-      String(inicio.getDate()).padStart(2, '0'),
-    ].join('-');
-
-    await expect(page.getByLabel('Data Inicial', { exact: true })).toHaveValue(esperado);
-  });
-
-  test('botões de exportação cabem na tela do celular', async ({ page }, testInfo) => {
-    test.skip(!testInfo.project.name.includes('Mobile'), 'layout estreito só no projeto mobile');
-
-    await page.goto('/reports');
-    await waitForPageLoad(page);
-
-    const largura = page.viewportSize()!.width;
-    for (const nome of ['CSV', 'XLSX', 'JSON', 'PDF']) {
-      const botao = page.getByRole('button', { name: nome, exact: true });
-      await expect(botao).toBeVisible();
-      const caixa = (await botao.boundingBox())!;
-      expect(caixa.x + caixa.width, `${nome} sai da tela`).toBeLessThanOrEqual(largura);
-    }
-  });
-
-  for (const rota of ['/dashboard', '/expenses', '/accounts', '/chat', '/reports', '/settings']) {
+  for (const rota of ['/dashboard', '/expenses', '/accounts', '/chat', '/settings']) {
     test(`${rota}: todo botão tem nome acessível e há um só h1`, async ({ page }) => {
       await page.goto(rota);
       await waitForPageLoad(page);

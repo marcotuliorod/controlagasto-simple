@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { waitForPageLoad } from './fixtures/test-data';
 import { buildNubankExtratoPdf } from './fixtures/nubankPdf';
 
@@ -55,6 +55,27 @@ function hojeBR(): string {
   return `${dia}/${mes}/${hoje.getFullYear()}`;
 }
 
+/** Sobe um CSV pela tela de importação e espera a prévia. */
+async function enviarCsv(page: Page, nome: string, linhas: string[]) {
+  await page.goto('/import-transactions');
+  await waitForPageLoad(page);
+  await expect(page.getByRole('combobox')).not.toContainText('Selecione uma conta', { timeout: 15000 });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: nome,
+    mimeType: 'text/csv',
+    buffer: Buffer.from([CABECALHO, ...linhas].join('\n'), 'utf-8'),
+  });
+  await expect(page.getByRole('heading', { name: 'Revisar transações' })).toBeVisible({ timeout: 30000 });
+}
+
+/** Da prévia até a lista de gastos. */
+async function confirmarImportacao(page: Page) {
+  await page.getByRole('button', { name: 'Continuar para Resumo' }).click();
+  await page.getByRole('button', { name: /^Importar \d/ }).click();
+  await page.waitForURL('**/expenses', { timeout: 15000 });
+  await waitForPageLoad(page);
+}
+
 test.describe('Importação de extrato', () => {
   test.use({ storageState: 'artifacts/e2e/.auth/user.json' });
 
@@ -86,7 +107,7 @@ test.describe('Importação de extrato', () => {
     await page.goto('/import-transactions');
     await waitForPageLoad(page);
 
-    await expect(page.getByRole('heading', { name: 'Importar Transações' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Importar', exact: true })).toBeVisible();
 
     /*
      * A conta de destino é preenchida sozinha (a última usada ou "Pelo banco
@@ -104,7 +125,7 @@ test.describe('Importação de extrato', () => {
     });
 
     // Cold start da edge function entra nesta espera.
-    await expect(page.getByRole('heading', { name: 'Revisar Transações' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Revisar transações' })).toBeVisible({
       timeout: 30000,
     });
 
@@ -138,7 +159,7 @@ test.describe('Importação de extrato', () => {
      * O comerciante salvo passou pelo `extractMerchant()`, que aplica Title
      * Case — a busca do app compara em minúsculas, então o token basta.
      */
-    await page.getByLabel('Buscar despesas').fill(token);
+    await page.getByLabel('Buscar gastos').fill(token);
 
     await expect(page.getByText(new RegExp(mercado, 'i')).first()).toBeVisible({
       timeout: 15000,
@@ -177,7 +198,7 @@ test.describe('Importação de extrato', () => {
     await page.goto('/import-transactions');
     await waitForPageLoad(page);
 
-    await expect(page.getByRole('heading', { name: 'Importar Transações' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Importar', exact: true })).toBeVisible();
 
     const contaDestino = page.getByRole('combobox');
     await expect(contaDestino).not.toContainText('Selecione uma conta', { timeout: 15000 });
@@ -191,7 +212,7 @@ test.describe('Importação de extrato', () => {
     // PDF de layout reconhecido não passa por IA, mas ainda envolve extração
     // de texto local + parsing com máquina de estado — mesma folga de tempo
     // do caminho CSV (cold start da edge function).
-    await expect(page.getByRole('heading', { name: 'Revisar Transações' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Revisar transações' })).toBeVisible({
       timeout: 30000,
     });
 
@@ -226,5 +247,58 @@ test.describe('Importação de extrato', () => {
     await expect(
       page.getByRole('alert').filter({ hasText: /formato não suportado/i }),
     ).toBeVisible();
+  });
+
+  /*
+   * Issue #97 (critérios da versão enxuta): extrato e fatura do mesmo mês não
+   * contam o cartão duas vezes, e a fatura cria a conta de cartão do banco.
+   */
+  test('extrato e fatura do mesmo mês não duplicam o cartão', async ({ page }) => {
+    const token = tokenUnico();
+    const data = hojeBR();
+
+    // Extrato da conta: o pagamento da fatura fica de fora, a padaria entra.
+    await enviarCsv(page, 'extrato-conta.csv', [
+      `${data};${token} PAGAMENTO DE FATURA;-300,00`,
+      `${data};${token} PADARIA CONTA;-20,00`,
+    ]);
+    await expect(page.getByRole('tab', { name: /Gastos/ })).toContainText('1');
+    await expect(page.getByText(/Ficam de fora: 1 linha/)).toBeVisible();
+    await confirmarImportacao(page);
+
+    // Fatura do cartão do mesmo mês: os itens entram um a um.
+    await enviarCsv(page, 'fatura-nubank.csv', [
+      `${data};${token} RESTAURANTE NUBANK;-180,00`,
+      `${data};${token} FARMACIA CARTAO;-120,00`,
+    ]);
+    await expect(page.getByRole('tab', { name: /Gastos/ })).toContainText('2');
+    await confirmarImportacao(page);
+
+    await page.getByLabel('Buscar gastos').fill(token);
+    const lista = page.getByRole('list', { name: 'Lista de gastos' });
+    await expect(lista.getByRole('listitem')).toHaveCount(3, { timeout: 15000 });
+    await expect(lista).not.toContainText(/pagamento/i);
+
+    // A fatura criou (ou reusou) a conta de cartão com o nome do banco.
+    await page.goto('/accounts');
+    await waitForPageLoad(page);
+    await expect(page.getByText('Nubank (cartão)').first()).toBeVisible({ timeout: 15000 });
+  });
+
+  test('categoria corrigida na revisão vale na importação seguinte', async ({ page }) => {
+    const token = tokenUnico();
+    const data = hojeBR();
+    const loja = `${token} LOJA QUALQUER`;
+
+    await enviarCsv(page, 'extrato-categoria-1.csv', [`${data};${loja};-33,10`]);
+    await page.getByRole('row', { name: new RegExp(token, 'i') }).getByRole('combobox').click();
+    await page.getByRole('option', { name: /Lazer/ }).click();
+    await confirmarImportacao(page);
+
+    // Outro arquivo, outro valor (não é duplicata), mesmo estabelecimento.
+    await enviarCsv(page, 'extrato-categoria-2.csv', [`${data};${loja};-47,80`]);
+    await expect(
+      page.getByRole('row', { name: new RegExp(token, 'i') }).getByRole('combobox'),
+    ).toContainText('Lazer');
   });
 });

@@ -10,4 +10,7 @@ export const REMOVED_ROUTES = [
   "/scheduled-exports",
   "/notification-settings",
   "/recurring-expenses",
+  // PR 3 (Raio-X): o resumo do ciclo substitui relatórios, score e painel por conta.
+  "/reports",
+  "/financial-health",
 ];

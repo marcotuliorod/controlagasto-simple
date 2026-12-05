@@ -49,8 +49,6 @@ Location: `e2e/*.spec.ts`
 Available test suites:
 - `auth.spec.ts` - Authentication flows
 - `expense-crud.spec.ts` - Listagem, edição e exclusão (criação saiu com o lançamento manual)
-- `reports-cycle.spec.ts` - Billing cycle reports
-- `export-pdf.spec.ts` - PDF/CSV/XLSX export
 - `insights.spec.ts` - Financial insights generation
 - `recurring-expenses.spec.ts` - Despesas recorrentes
 - `scheduled-exports.spec.ts` - Exportações agendadas

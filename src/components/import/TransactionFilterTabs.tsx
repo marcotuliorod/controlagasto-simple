@@ -25,8 +25,6 @@ export function TransactionFilterTabs({
   onTransactionsChange,
   onOpenTransferReview
 }: TransactionFilterTabsProps) {
-  const [activeTab, setActiveTab] = useState("expenses");
-
   // Group transactions by classification
   const grouped = useMemo(() => {
     const expenses = transactions.filter(t => t.classification === 'expense' && !t.isDuplicate);
@@ -43,6 +41,19 @@ export function TransactionFilterTabs({
 
     return { expenses, entries, notImported, needsReview, duplicates };
   }, [transactions]);
+
+  // Com transferência pendente, a revisão abre direto em Revisar (UX, M4).
+  const [activeTab, setActiveTab] = useState(() => (grouped.needsReview.length > 0 ? "review" : "expenses"));
+
+  const refundPairs = transactions.filter(t => t.refund && t.refundPair !== undefined).length;
+  const leftOut = [
+    grouped.notImported.length > 0 &&
+      `${grouped.notImported.length} ${grouped.notImported.length === 1 ? "linha" : "linhas"} que não são gasto nem entrada (pagamento de fatura, saldo, repasse)`,
+    grouped.duplicates.length > 0 &&
+      `${grouped.duplicates.length} ${grouped.duplicates.length === 1 ? "possível duplicata" : "possíveis duplicatas"}`,
+    refundPairs > 0 &&
+      `${refundPairs} ${refundPairs === 1 ? "compra estornada" : "compras estornadas"} na própria fatura`,
+  ].filter(Boolean) as string[];
 
   const selectedExpenses = grouped.expenses.filter(t => t.selected !== false).length;
   const totalAmount = grouped.expenses
@@ -198,7 +209,7 @@ export function TransactionFilterTabs({
 
         <TabsContent value="entries" className="mt-4">
           <p className="text-sm text-muted-foreground mb-4">
-            Renda e aportes. Não contam como gasto: servem para mostrar quanto entrou e quanto sobrou.
+            Renda, aportes e estornos. Não contam como gasto: servem para mostrar quanto entrou e quanto sobrou. Estorno sem a compra no arquivo abate o gasto do ciclo.
           </p>
 
           <div className="border rounded-lg overflow-hidden">
@@ -232,7 +243,11 @@ export function TransactionFilterTabs({
                       <TableCell>
                         <div className="flex items-center gap-2">
                           {getClassificationIcon(tx.classification || '')}
-                          <span className="text-sm">{getClassificationLabel(tx.classification || '')}</span>
+                          <span className="text-sm">
+                            {tx.refund
+                              ? tx.refundPair !== undefined ? 'Estorno da compra' : 'Estorno'
+                              : getClassificationLabel(tx.classification || '')}
+                          </span>
                         </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
@@ -388,6 +403,12 @@ export function TransactionFilterTabs({
           </div>
         </TabsContent>
       </Tabs>
+
+      {leftOut.length > 0 && (
+        <p className="text-[13px] leading-[18px] text-muted-foreground">
+          Ficam de fora: {leftOut.join("; ")}. Veja em Revisar e Duplicados.
+        </p>
+      )}
     </div>
   );
 }
@@ -460,6 +481,9 @@ function TransactionTable({
                           <span className="ml-2 text-xs font-normal text-muted-foreground">
                             parcela {tx.installment.number}/{tx.installment.total}
                           </span>
+                        )}
+                        {tx.refundPair !== undefined && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">estornada</span>
                         )}
                       </p>
                       {tx.description !== tx.merchant && (

@@ -321,3 +321,11 @@ All colors MUST be HSL.
 /* O <Command> traz bg-popover opaco: dentro de um diálogo/popover de vidro ele
    taparia o vidro do pai. */
 :root .command-root { background-color: transparent; }
+
+/* Raio-X: números do ciclo. auto-fit + min(100%, 9rem) quebra em uma coluna
+   antes de um valor como R$ 12.345,67 estourar o cartão (revisão de UX, A2). */
+:root .raio-x-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.5rem;
+}

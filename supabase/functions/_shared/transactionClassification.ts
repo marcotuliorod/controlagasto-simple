@@ -89,6 +89,8 @@ export const CARD_PAYMENT_PATTERNS = [
   /pag\.?\s*fat(ura)?\.?\s*cart/i,
   /fatura\s+(do\s+)?cart[ãa]o\s+(de\s+cr[ée]dito)?\s*pag/i,
   /^pagamento\s+recebido\b/i,
+  // Fatura Nubank: "Pagamento em 30 JUN" é o crédito do pagamento anterior.
+  /^pagamento\s+em\s+\d{1,2}\b/i,
 ];
 
 // Patterns that should be AUTO-EXCLUDED

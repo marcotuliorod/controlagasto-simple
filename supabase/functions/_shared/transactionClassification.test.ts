@@ -94,6 +94,7 @@ Deno.test("classifyTransaction: pagamento de fatura não é gasto nem renda", ()
   assertEquals(classifyTransaction("PGTO FATURA CARTAO", "debit"), "card_payment");
   assertEquals(classifyTransaction("PAG FAT CARTAO ITAU", "debit"), "card_payment");
   assertEquals(classifyTransaction("Pagamento recebido", "credit"), "card_payment");
+  assertEquals(classifyTransaction("Pagamento em 30 JUN", "credit"), "card_payment");
   // Boleto comum continua gasto.
   assertEquals(classifyTransaction("Pagamento de boleto efetuado", "debit"), "expense");
 });

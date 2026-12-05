@@ -4,6 +4,7 @@ import { AIServiceError, callAIService } from '../_shared/aiService.ts';
 import { extractPdfText } from '../_shared/pdfText.ts';
 import { autoDetectMapping, needsColumnMapping } from '../_shared/csvMapping.ts';
 import {
+  type CsvMapping,
   type RawRow,
   csvRowsToRaw,
   detectInstallment,
@@ -163,13 +164,13 @@ function enrich(
  *     para a IA com visão — que é o único caminho possível nesse caso.
  */
 async function parsePDF(
-  pdfBase64: string,
+  pdfBytes: Uint8Array,
   ctx: EnrichContext,
   userToken: string
 ): Promise<{ transactions: ParsedTransaction[]; error?: string; detectedBank?: BankInfo | null; usedAI: boolean }> {
   let extracted: Awaited<ReturnType<typeof extractPdfText>> | null = null;
   try {
-    extracted = await extractPdfText(pdfBase64);
+    extracted = await extractPdfText(pdfBytes);
     console.log(`PDF: ${extracted.pages} página(s), ${extracted.text.length} chars, camada de texto: ${extracted.hasTextLayer}`);
   } catch (error) {
     // Falha na extração não é fatal: ainda dá para tentar a IA.
@@ -209,7 +210,7 @@ async function parsePDF(
 
   console.log("PDF sem camada de texto (provavelmente escaneado). Enviando arquivo à IA.");
   const viaDocument = await parseStatementViaAI(
-    { mimeType: "application/pdf", data: pdfBase64 },
+    { mimeType: "application/pdf", data: bytesToBase64(pdfBytes) },
     ctx,
     userToken
   );
@@ -377,6 +378,61 @@ async function generateFileHash(content: string): Promise<string> {
 }
 
 
+/**
+ * Teto por tipo, conferido aqui e no cliente (`MAX_FILE_SIZE_MB` em
+ * useImportTransactions.ts). PDF é menor porque o escaneado segue em base64
+ * para a IA.
+ */
+const MAX_BYTES: Record<string, number> = {
+  csv: 10 * 1024 * 1024,
+  ofx: 10 * 1024 * 1024,
+  pdf: 5 * 1024 * 1024,
+};
+
+interface Upload {
+  bytes: Uint8Array | null;
+  fileType: string | null;
+  mapping?: CsvMapping;
+}
+
+/**
+ * Lê o arquivo do corpo. O app manda multipart/form-data com o arquivo cru
+ * (base64 dentro de JSON inflava o upload em um terço). JSON com base64
+ * continua aceito para o app antigo que ainda esteja em cache no aparelho.
+ */
+async function readUpload(req: Request): Promise<Upload> {
+  const contentType = req.headers.get('content-type') ?? '';
+  if (contentType.includes('multipart/form-data')) {
+    const form = await req.formData();
+    const file = form.get('file');
+    const rawMapping = form.get('mapping');
+    return {
+      bytes: file instanceof File ? new Uint8Array(await file.arrayBuffer()) : null,
+      fileType: typeof form.get('fileType') === 'string' ? String(form.get('fileType')) : null,
+      mapping: typeof rawMapping === 'string' && rawMapping ? JSON.parse(rawMapping) : undefined,
+    };
+  }
+
+  const body = await req.json();
+  const base64 = typeof body.fileContent === 'string'
+    ? body.fileContent.replace(/^data:[^;]+;base64,/, '')
+    : '';
+  return {
+    bytes: base64 ? Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)) : null,
+    fileType: body.fileType ?? null,
+    mapping: body.mapping,
+  };
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
 // =============================================================================
 // MAIN HANDLER
 // =============================================================================
@@ -405,21 +461,29 @@ serve(async (req) => {
       throw new Error('Invalid user token');
     }
 
-    const body = await req.json();
-    const { fileContent, fileType, mapping: customMapping, accountId } = body;
-
-    if (!fileContent || !fileType) {
+    const upload = await readUpload(req);
+    const { fileType, mapping: customMapping } = upload;
+    if (!upload.bytes || !fileType) {
       throw new Error('Missing required fields: fileContent, fileType');
+    }
+
+    const limit = MAX_BYTES[fileType];
+    if (limit && upload.bytes.byteLength > limit) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: `Arquivo muito grande. O limite é ${limit / (1024 * 1024)} MB.`,
+        }),
+        { status: 413, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
     }
 
     console.log(`Processing ${fileType} file for user ${user.id}`);
 
-    // atob() sozinho mapeia byte-a-byte como Latin-1; extrato PT-BR com
-    // acento (UTF-8 multi-byte) chegava como mojibake ("ção" -> "Ã§Ã£o") e
-    // o cabeçalho "Descrição" nem era reconhecido por autoDetectMapping.
-    const content = new TextDecoder('utf-8').decode(
-      Uint8Array.from(atob(fileContent), (c) => c.charCodeAt(0)),
-    );
+    // Os bytes chegam crus (multipart) ou do base64 legado; o texto é sempre
+    // decodificado como UTF-8. atob() sozinho mapeava byte a byte como
+    // Latin-1, e extrato com acento chegava como mojibake ("ção" -> "Ã§Ã£o").
+    const content = new TextDecoder('utf-8').decode(upload.bytes);
     const fileHash = await generateFileHash(content);
 
     // Check for existing import
@@ -508,7 +572,8 @@ serve(async (req) => {
         );
       }
 
-      const mapping = customMapping || autoMapping;
+      // Sem mapeamento manual, needsColumnMapping já garantiu os três campos.
+      const mapping = (customMapping || autoMapping) as CsvMapping;
       const transactions = csvRowsToRaw(rows, mapping).map(raw => enrich(raw, raw.originalRow, ctx));
       const checked = checkDuplicates(transactions, existing);
 
@@ -534,7 +599,7 @@ serve(async (req) => {
     } else if (fileType === 'pdf') {
       console.log('Processing PDF file with AI extraction...');
       
-      const pdfResult = await parsePDF(fileContent, ctx, token);
+      const pdfResult = await parsePDF(upload.bytes, ctx, token);
       
       if (pdfResult.error) {
         return new Response(

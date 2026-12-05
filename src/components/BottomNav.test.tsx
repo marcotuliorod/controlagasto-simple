@@ -15,9 +15,9 @@ describe("BottomNav", () => {
     const links = Array.from(nav.querySelectorAll("a")).map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")]);
 
     expect(links).toEqual([
-      ["Início", "/dashboard"],
+      ["Raio-X", "/dashboard"],
       ["Importar", "/import-transactions"],
-      ["Despesas", "/expenses"],
+      ["Gastos", "/expenses"],
       ["Educadora", "/chat"],
     ]);
   });

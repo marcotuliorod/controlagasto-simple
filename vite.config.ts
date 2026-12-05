@@ -55,10 +55,6 @@ export default defineConfig(() => ({
         swDest: 'dist/sw.js',
         globDirectory: 'dist',
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-        // O xlsx (~430 kB) só é usado ao exportar planilha, que exige rede de
-        // qualquer jeito. Fora do precache, o service worker deixa de baixá-lo
-        // em segundo plano para todo mundo na instalação.
-        globIgnores: ['**/xlsx-*.js'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5MB
       },
       includeAssets: ['icon-192.png', 'icon-512.png', 'splash-640x1136.png'],

@@ -9,17 +9,12 @@ import { join, relative, resolve } from "node:path";
 // regra entrou (12/2026). A contagem só pode cair: ao corrigir um arquivo,
 // baixe o número aqui (ou apague a linha). Arquivo novo entra já no padrão.
 const BASELINE: Record<string, number> = {
-  "src/components/FinancialHealthScore.tsx": 2,
-  "src/hooks/useCategoryGoals.ts": 2,
   "src/hooks/useImportTransactions.ts": 2,
   "src/hooks/useProfile.ts": 1,
   "src/pages/AccountProfile.tsx": 1,
   "src/pages/Auth.tsx": 2,
   "src/pages/DeleteAccount.tsx": 1,
-  "src/pages/EditExpense.tsx": 1,
-  "src/pages/ExpensesVirtualized.tsx": 1,
   "src/pages/Onboarding.tsx": 1,
-  "src/pages/Reports.tsx": 3,
   "src/providers/PWAInstallProvider.tsx": 1,
 };
 
