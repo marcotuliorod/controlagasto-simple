@@ -206,8 +206,8 @@ export default function AccountProfile() {
                       />
                       <Dialog open={emailDialogOpen} onOpenChange={setEmailDialogOpen}>
                         <DialogTrigger asChild>
-                          <Button type="button" variant="outline" size="icon">
-                            <Mail className="h-4 w-4" />
+                          <Button type="button" variant="outline" size="icon" aria-label="Alterar e-mail" title="Alterar e-mail">
+                            <Mail className="h-4 w-4" aria-hidden="true" />
                           </Button>
                         </DialogTrigger>
                         <DialogContent>

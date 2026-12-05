@@ -139,12 +139,13 @@ export default function NotificationSettings() {
           {/* Spending Patterns */}
           <div className="flex items-center justify-between py-2 border-t">
             <div className="space-y-0.5">
-              <Label>Padrões de Gastos Incomuns</Label>
+              <Label htmlFor="pref-spending-pattern">Padrões de Gastos Incomuns</Label>
               <p className="text-sm text-muted-foreground">
                 Alerta quando detectar gastos fora do padrão habitual
               </p>
             </div>
             <Switch
+              id="pref-spending-pattern"
               checked={preferences.spending_pattern_alert}
               onCheckedChange={(checked) =>
                 setPreferences({ ...preferences, spending_pattern_alert: checked })
@@ -182,12 +183,13 @@ export default function NotificationSettings() {
           {/* Monthly Review */}
           <div className="flex items-center justify-between py-2 border-t">
             <div className="space-y-0.5">
-              <Label>Revisão Mensal</Label>
+              <Label htmlFor="pref-monthly-review">Revisão Mensal</Label>
               <p className="text-sm text-muted-foreground">
                 Receba um resumo financeiro no início de cada mês
               </p>
             </div>
             <Switch
+              id="pref-monthly-review"
               checked={preferences.monthly_review_enabled}
               onCheckedChange={(checked) =>
                 setPreferences({ ...preferences, monthly_review_enabled: checked })
@@ -198,12 +200,13 @@ export default function NotificationSettings() {
           {/* Proactive Insights */}
           <div className="flex items-center justify-between py-2 border-t">
             <div className="space-y-0.5">
-              <Label>Insights Proativos</Label>
+              <Label htmlFor="pref-proactive-insights">Insights Proativos</Label>
               <p className="text-sm text-muted-foreground">
                 Receba sugestões e dicas personalizadas baseadas nos seus hábitos
               </p>
             </div>
             <Switch
+              id="pref-proactive-insights"
               checked={preferences.proactive_insights_enabled}
               onCheckedChange={(checked) =>
                 setPreferences({ ...preferences, proactive_insights_enabled: checked })

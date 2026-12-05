@@ -9,6 +9,11 @@ const Progress = React.forwardRef<
 >(({ className, value, ...props }, ref) => (
   <ProgressPrimitive.Root
     ref={ref}
+    // Barra de progresso sem nome é anunciada só como "barra de progresso"
+    // (axe: aria-progressbar-name). Quem usa deve passar um aria-label que diga
+    // o QUE está progredindo; este é só o piso.
+    aria-label="Progresso"
+    aria-valuetext={`${Math.round(value || 0)}%`}
     className={cn("relative h-2 w-full overflow-hidden rounded-full bg-muted", className)}
     {...props}
   >

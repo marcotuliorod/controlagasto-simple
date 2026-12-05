@@ -62,20 +62,22 @@ test.describe('Reports with Billing Cycle', () => {
     const dateFrom = page.getByLabel('Data Inicial', { exact: true });
     const dateTo = page.getByLabel('Data Final', { exact: true });
 
-    const fromBefore = await dateFrom.inputValue();
-    const toBefore = await dateTo.inputValue();
+    /*
+     * A página já ABRE no ciclo atual (antes abria no dia 1 do mês civil, e o
+     * total daqui divergia do dashboard). Então o clique não precisa mudar a
+     * data inicial — o contrato é que, antes e depois, ela seja o dia do ciclo,
+     * e que a final nunca passe de hoje (o campo tem max=hoje).
+     */
+    const diaDoCiclo = new RegExp(`-${String(TEST_USER.billingCycleDay).padStart(2, '0')}$`);
+    await expect(dateFrom).toHaveValue(diaDoCiclo);
 
     await cycleButton(page).click();
 
     await expect(page.getByText(/ciclo personalizado aplicado/i)).toBeVisible({ timeout: 5000 });
 
     // O ciclo começa no dia configurado do usuário.
-    await expect(dateFrom).toHaveValue(
-      new RegExp(`-${String(TEST_USER.billingCycleDay).padStart(2, '0')}$`),
-    );
-    expect(
-      (await dateFrom.inputValue()) !== fromBefore || (await dateTo.inputValue()) !== toBefore,
-    ).toBeTruthy();
+    await expect(dateFrom).toHaveValue(diaDoCiclo);
+    expect((await dateTo.inputValue()) <= (await dateTo.getAttribute('max'))!).toBeTruthy();
   });
 
   test('should show tooltip with cycle information', async ({ page }) => {

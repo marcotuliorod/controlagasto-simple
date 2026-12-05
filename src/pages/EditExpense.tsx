@@ -151,6 +151,7 @@ export default function EditExpense() {
             variant="ghost"
             size="icon"
             onClick={() => navigate("/expenses")}
+            aria-label="Voltar para despesas"
           >
             <ArrowLeft className="h-5 w-5" />
           </Button>

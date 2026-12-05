@@ -7,6 +7,8 @@ interface AnimatedProgressProps {
   size?: "sm" | "md" | "lg";
   showValue?: boolean;
   className?: string;
+  /** Nome acessível, ex.: "Meta do ciclo: 66% usada". */
+  label?: string;
 }
 
 export function AnimatedProgress({
@@ -14,6 +16,7 @@ export function AnimatedProgress({
   size = "md",
   showValue = true,
   className,
+  label,
 }: AnimatedProgressProps) {
   const [displayValue, setDisplayValue] = useState(0);
   const prefersReducedMotion = useReducedMotion();
@@ -63,8 +66,12 @@ export function AnimatedProgress({
   };
 
   return (
-    <div className={cn("relative inline-flex items-center justify-center", className)}>
-      <svg width={width} height={width} className="transform -rotate-90">
+    <div
+      className={cn("relative inline-flex shrink-0 items-center justify-center", className)}
+      role="img"
+      aria-label={label ?? `${Math.round(value)}%`}
+    >
+      <svg width={width} height={width} className="transform -rotate-90" aria-hidden="true">
         {/* Background circle */}
         <circle
           cx={width / 2}
@@ -91,7 +98,7 @@ export function AnimatedProgress({
         />
       </svg>
       {showValue && (
-        <div className="absolute inset-0 flex items-center justify-center">
+        <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
           <span className="text-2xl font-bold" style={{ color: getColor() }}>
             {Math.round(displayValue)}%
           </span>

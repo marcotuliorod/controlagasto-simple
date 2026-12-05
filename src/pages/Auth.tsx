@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { getErrorMessage } from "@/lib/errorUtils";
+import { getAuthErrorMessage } from "@/lib/errorUtils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,7 +34,7 @@ const Auth = () => {
         navigate("/dashboard");
       }
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, "Erro ao fazer login"));
+      toast.error(getAuthErrorMessage(error, "Não foi possível entrar. Tente novamente."));
     } finally {
       setIsLoading(false);
     }
@@ -63,7 +63,7 @@ const Auth = () => {
         navigate("/onboarding");
       }
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, "Erro ao criar conta"));
+      toast.error(getAuthErrorMessage(error, "Não foi possível criar a conta. Tente novamente."));
     } finally {
       setIsLoading(false);
     }

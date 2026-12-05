@@ -8,6 +8,7 @@ import { formatCurrencyBR } from "@/lib/currencyUtils";
 import { format, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from "recharts";
+import { formatDateBR, parseDateOnly } from "@/lib/formatters";
 
 export default function AccountDashboard() {
   const { accountId } = useParams();
@@ -52,7 +53,7 @@ export default function AccountDashboard() {
 
       const monthlyMap = new Map<string, number>();
       data.forEach((exp) => {
-        const month = format(new Date(exp.date), "MMM", { locale: ptBR });
+        const month = format(parseDateOnly(exp.date), "MMM", { locale: ptBR });
         monthlyMap.set(month, (monthlyMap.get(month) || 0) + Number(exp.amount));
       });
 
@@ -94,7 +95,7 @@ export default function AccountDashboard() {
   const monthEnd = endOfMonth(currentMonth);
 
   const thisMonthExpenses = expenses.filter((exp) => {
-    const expDate = new Date(exp.date);
+    const expDate = parseDateOnly(exp.date);
     return expDate >= monthStart && expDate <= monthEnd;
   });
 
@@ -227,7 +228,7 @@ export default function AccountDashboard() {
                     <div>
                       <p className="font-medium">{expense.merchant}</p>
                       <p className="text-sm text-muted-foreground">
-                        {format(new Date(expense.date), "dd/MM/yyyy")} • {expense.categories?.name || "Sem Categoria"}
+                        {formatDateBR(expense.date)} • {expense.categories?.name || "Sem Categoria"}
                       </p>
                     </div>
                   </div>

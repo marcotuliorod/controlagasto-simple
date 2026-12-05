@@ -65,6 +65,8 @@ export const AccountCard = ({ account, onEdit, onDelete }: AccountCardProps) => 
             size="icon"
             onClick={() => onEdit(account)}
             className="h-8 w-8"
+            aria-label={`Editar conta ${account.name}`}
+            title="Editar conta"
           >
             <Edit className="h-4 w-4" />
           </Button>
@@ -73,6 +75,8 @@ export const AccountCard = ({ account, onEdit, onDelete }: AccountCardProps) => 
             size="icon"
             onClick={() => onDelete(account.id)}
             className="h-8 w-8 text-destructive hover:text-destructive"
+            aria-label={`Excluir conta ${account.name}`}
+            title="Excluir conta"
           >
             <Trash2 className="h-4 w-4" />
           </Button>

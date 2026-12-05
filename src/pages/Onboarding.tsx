@@ -76,7 +76,7 @@ const Onboarding = () => {
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <Card variant="glass" className="w-full max-w-md p-8 shadow-hover">
-        <Progress value={(step / TOTAL_STEPS) * 100} className="mb-6" />
+        <Progress value={(step / TOTAL_STEPS) * 100} className="mb-6" aria-label={`Passo ${step} de ${TOTAL_STEPS}`} />
 
         {step === 1 && (
           <>
@@ -97,7 +97,7 @@ const Onboarding = () => {
                   id="goal"
                   type="number"
                   step="0.01"
-                  placeholder="1500.00"
+                  placeholder="Ex.: 1500"
                   value={monthlyGoal}
                   onChange={(e) => setMonthlyGoal(e.target.value)}
                   required

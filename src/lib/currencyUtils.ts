@@ -53,6 +53,16 @@ export function formatCurrencyBR(value: number): string {
 }
 
 /**
+ * Formats a number as Brazilian currency WITH the symbol: `R$ 1.234,56`.
+ * Use this for every amount shown to the user — `R$ ${n.toFixed(2)}` gives
+ * `R$ 1234.56`, which reads as a different number to a Brazilian.
+ */
+export function formatBRL(value: number | string | null | undefined): string {
+  const n = Number(value ?? 0);
+  return `R$ ${formatCurrencyBR(Number.isFinite(n) ? n : 0)}`;
+}
+
+/**
  * Generates an array of future month strings in YYYY-MM format
  * @param startMonth - Starting month in YYYY-MM format (default: current month)
  * @param count - Number of months to generate (default: 1)

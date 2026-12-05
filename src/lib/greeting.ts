@@ -17,8 +17,15 @@ export function getContextualMessage(
   percentage: number,
   daysLeft: number
 ): string {
+  // A meta é um LIMITE de gasto: chegar a 100% não é conquista. A mensagem
+  // antiga ("Você atingiu sua meta mensal! 🎉") comemorava o estouro do
+  // orçamento, ao lado do ❌ e do valor em vermelho.
+  if (percentage > 100) {
+    return "Você passou do limite deste ciclo. Veja onde dá para cortar.";
+  }
+
   if (percentage >= 100) {
-    return "Você atingiu sua meta mensal! 🎉";
+    return "Você chegou ao limite da meta deste ciclo.";
   }
 
   if (percentage >= 90) {

@@ -33,6 +33,7 @@ import { Plus, Repeat, Calendar, Trash2, Edit, Pause, Play } from "lucide-react"
  */
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { formatBRL } from "@/lib/currencyUtils";
 
 export default function RecurringExpenses() {
   const { recurring, isLoading, createRecurring, updateRecurring, deleteRecurring } = useRecurringExpenses();
@@ -303,7 +304,7 @@ export default function RecurringExpenses() {
                     
                     <div className="flex flex-wrap gap-4 text-sm">
                       <div className="flex items-center gap-1">
-                        <span className="font-medium">R$ {rec.amount.toFixed(2)}</span>
+                        <span className="font-medium">{formatBRL(rec.amount)}</span>
                       </div>
                       <div className="flex items-center gap-1">
                         <Repeat className="w-4 h-4" />

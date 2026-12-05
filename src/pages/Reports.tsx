@@ -18,6 +18,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { devLog } from "@/lib/logger";
 import { FirstVisitTip } from "@/components/FirstVisitTip";
+import { formatBRL } from "@/lib/currencyUtils";
+import { formatDateBR, todayISO } from "@/lib/formatters";
 
 interface ExpenseData {
   id: string;
@@ -66,12 +68,20 @@ export default function Reports() {
   const { getCurrentCycle, hasCustomCycle, cycleDay } = useBillingCycle();
   const listParentRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [dateFrom, setDateFrom] = useState(() => {
-    const date = new Date();
-    date.setDate(1);
-    return date.toISOString().split('T')[0];
-  });
-  const [dateTo, setDateTo] = useState(() => new Date().toISOString().split('T')[0]);
+  /*
+   * O período inicial é o CICLO atual, não o mês civil: o app inteiro conta
+   * por ciclo (dashboard, metas), e abrir o relatório no dia 1 fazia o total
+   * daqui divergir do dashboard para quem tem ciclo personalizado.
+   * Datas em fuso local (`todayISO`): com `toISOString()`, depois das 21h no
+   * Brasil o relatório abria com "amanhã" como data final.
+   */
+  const [dateFrom, setDateFrom] = useState(() => getCurrentCycle().start);
+  const [dateTo, setDateTo] = useState(() => todayISO());
+  const cycleStart = getCurrentCycle().start;
+  useEffect(() => {
+    // O perfil (e com ele o dia do ciclo) chega depois do primeiro render.
+    setDateFrom(cycleStart);
+  }, [cycleStart]);
   const [expenses, setExpenses] = useState<ExpenseData[]>([]);
   const [filteredExpenses, setFilteredExpenses] = useState<ExpenseData[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -297,12 +307,14 @@ export default function Reports() {
   return (
     <div className="min-h-screen p-4 md:p-6">
       <div className="max-w-7xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
+        {/* flex-wrap: no celular os 4 botões de exportação não cabiam ao lado
+            do título e JSON/PDF ficavam fora da tela, sem como alcançar. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <TrendingDown className="w-8 h-8 text-primary" />
-            <h1 className="text-3xl font-medium">Relatórios Avançados</h1>
+            <TrendingDown className="w-8 h-8 text-primary" aria-hidden="true" />
+            <h1 className="text-2xl md:text-3xl font-medium">Relatórios Avançados</h1>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
               onClick={() => handleExport('csv')}
@@ -361,7 +373,11 @@ export default function Reports() {
                   if (hasCustomCycle) {
                     const { start, end } = getCurrentCycle();
                     setDateFrom(start);
-                    setDateTo(format(subDays(parseISO(end), 1), 'yyyy-MM-dd'));
+                    // Fim do ciclo, mas nunca depois de hoje: o campo tem
+                    // max=hoje e aceitava ficar com um valor fora do próprio limite.
+                    const cycleLast = format(subDays(parseISO(end), 1), 'yyyy-MM-dd');
+                    const today = todayISO();
+                    setDateTo(cycleLast < today ? cycleLast : today);
                     toast.info(`Ciclo personalizado aplicado (dia ${cycleDay})`);
                   }
                 }}
@@ -399,7 +415,7 @@ export default function Reports() {
                   value={dateTo}
                   onChange={(e) => setDateTo(e.target.value)}
                   min={dateFrom}
-                  max={new Date().toISOString().split('T')[0]}
+                  max={todayISO()}
                 />
               </div>
             </div>
@@ -453,14 +469,14 @@ export default function Reports() {
                 <Card className="p-6">
                   <p className="text-sm text-muted-foreground mb-2">Total no Período</p>
                   <p className="text-3xl font-bold text-primary">
-                    R$ {kpis.total.toFixed(2)}
+                    {formatBRL(kpis.total)}
                   </p>
                 </Card>
               </FirstVisitTip>
               <Card className="p-6">
                 <p className="text-sm text-muted-foreground mb-2">Ticket Médio</p>
-                <p className="text-3xl font-bold text-secondary">
-                  R$ {kpis.average.toFixed(2)}
+                <p className="text-3xl font-bold text-foreground">
+                  {formatBRL(kpis.average)}
                 </p>
               </Card>
               <Card className="p-6">
@@ -478,7 +494,7 @@ export default function Reports() {
                     <XAxis dataKey="month" />
                     <YAxis />
                     <Tooltip
-                      formatter={(value: number) => `R$ ${value.toFixed(2)}`}
+                      formatter={(value: number) => formatBRL(value)}
                     />
                     <Bar dataKey="total" fill="hsl(var(--chart-1))" />
                   </BarChart>
@@ -514,7 +530,7 @@ export default function Reports() {
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(value: number) => `R$ ${value.toFixed(2)}`}
+                      formatter={(value: number) => formatBRL(value)}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -571,13 +587,13 @@ export default function Reports() {
                             <div>
                               <p className="font-medium">{expense.merchant}</p>
                               <p className="text-sm text-muted-foreground">
-                                {new Date(expense.date).toLocaleDateString("pt-BR")} •{" "}
+                                {formatDateBR(expense.date)} •{" "}
                                 {expense.category.name}
                               </p>
                             </div>
                           </div>
                           <span className="text-lg font-semibold text-primary">
-                            R$ {expense.amount.toFixed(2)}
+                            {formatBRL(expense.amount)}
                           </span>
                         </div>
                       );
