@@ -20,7 +20,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { devLog } from "@/lib/logger";
 import { FirstVisitTip } from "@/components/FirstVisitTip";
 import { formatBRL } from "@/lib/currencyUtils";
-import { formatDateBR } from "@/lib/dateRange";
+import { formatDateBR } from "@/lib/formatters";
 
 interface ExpenseData {
   id: string;

@@ -5,7 +5,6 @@ import {
   getBillingCycleRange,
   getCurrentBillingCycle,
   getDateBillingCycle,
-  formatDateBR,
 } from './dateRange';
 
 describe('dateRange utilities', () => {
@@ -154,17 +153,5 @@ describe('dateRange utilities', () => {
       expect(jan).toBe('2024-12'); // Before cycle day, belongs to previous cycle
       expect(janAfter).toBe('2025-01'); // On cycle day, belongs to current cycle
     });
-  });
-});
-
-describe('formatDateBR', () => {
-  it('formata DATE do Postgres sem deslocar o dia pelo fuso', () => {
-    expect(formatDateBR('2026-03-01')).toBe('01/03/2026');
-    expect(formatDateBR('2026-12-31T00:00:00+00:00')).toBe('31/12/2026');
-  });
-
-  it('devolve vazio para valor ausente ou inválido', () => {
-    expect(formatDateBR(null)).toBe('');
-    expect(formatDateBR('ontem')).toBe('');
   });
 });

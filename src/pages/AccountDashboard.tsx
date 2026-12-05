@@ -10,7 +10,7 @@ import { useBillingCycle } from "@/hooks/useBillingCycle";
 import { format, parseISO, subDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from "recharts";
-import { formatDateBR } from "@/lib/dateRange";
+import { formatDateBR } from "@/lib/formatters";
 
 export default function AccountDashboard() {
   const { accountId } = useParams();

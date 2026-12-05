@@ -29,7 +29,7 @@ import { AnimatedProgress } from "@/components/AnimatedProgress";
 import { ContextualInsight } from "@/components/ContextualInsight";
 import { useContextualInsight } from "@/hooks/useContextualInsight";
 import { formatBRL } from "@/lib/currencyUtils";
-import { formatDateBR } from "@/lib/dateRange";
+import { formatDateBR } from "@/lib/formatters";
 
 interface Expense {
   id: string;

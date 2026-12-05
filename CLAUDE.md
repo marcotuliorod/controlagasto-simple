@@ -185,7 +185,7 @@ const onSubmit = profileForm.handleSubmit(async (values) => {
   `toLocaleString` ou `Intl.NumberFormat` direto na página.
 - Valor em campo de formulário: `formatCurrencyBR(v)` (sem símbolo) e
   `parseCurrencyBR(texto)` na volta. Todos em `src/lib/currencyUtils.ts`.
-- Data de coluna `DATE` na tela: `formatDateBR(d)` de `src/lib/dateRange.ts`.
+- Data de coluna `DATE` na tela: `formatDateBR(d)` de `src/lib/formatters.ts`.
   Nunca `new Date("2026-03-01")` para exibir — vira meia-noite UTC, que no
   Brasil é o dia anterior.
 - Tipo de conta: `ACCOUNT_TYPE_LABELS` / `accountTypeLabel()` de
