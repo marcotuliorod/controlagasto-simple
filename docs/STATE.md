@@ -16,6 +16,36 @@ Desacoplamento da plataforma Lovable (objetivo 1.1), fases 0-6 concluídas no br
 
 Antes disso, `.planning/ROADMAP.md` Fases 1-4 (onboarding etc.) já estavam completas.
 
+## Ciclo nas functions e alertas que nunca dispararam (05/12/2026)
+
+- **Ciclo de faturamento no servidor:** `_shared/billingPeriod.ts` (puro, com
+  teste Deno) é a régua única das edge functions. `generate-insights` e
+  `chat-assistant` usavam mês civil; agora usam o ciclo e a meta com o mesmo
+  fallback do Dashboard (`monthly_goals` do ciclo, senão `profiles.monthly_goal`).
+  Prompts e insights locais do `services/ai` dizem "ciclo" (**exige reimplantar
+  a VPS**).
+- **`chat-assistant` informava um total errado ao modelo:** a consulta tinha
+  `.limit(10)` e o "total gasto" era a soma das 10 despesas mais recentes.
+  Agora soma todas as do ciclo.
+- **`notify-goal-threshold` nunca tinha sido chamada** (sem cron, sem trigger,
+  sem chamada do app) e, se fosse, o push falharia: mandava `userId` onde
+  `send-push-notification` espera `user_id`, e autenticava com a service key
+  como se fosse JWT de usuário. Reescrita: por ciclo, limiares 80%/100% (regra
+  em `_shared/goalAlert.ts`), push com `X-Cron-Secret`. O aviso "Parabéns, você
+  economizou" saiu: dispararia no primeiro dia de todo ciclo.
+- **`check-category-variations` virou cron-only** (`verify_jwt = false`): só
+  aumentos ≥ 20% sobre o ciclo anterior inteiro, um aviso por categoria por
+  ciclo. O hook `useTriggerVariationCheck`, sem consumidor, saiu.
+- Migration `20261205210000_alertas_por_ciclo.sql`: índices únicos de
+  deduplicação, dois jobs diários (12:00 e 12:05 UTC, só se entrou despesa nas
+  últimas 25 h) e remoção de `sum_expenses_in_month`.
+- `NotificationsCard` passou a mostrar os alertas de meta; antes só conhecia o
+  payload de variação.
+
+**Visto e não tratado aqui:** o score de saúde financeira
+(`calculate_financial_health_score`, `financial_health_scores.month`) ainda é
+por mês civil. Entra no PR de banco do plano de pendências.
+
 ## Isolamento das funções RPC (05/12/2026)
 
 O Security Advisor listava 15 funções `SECURITY DEFINER` executáveis por
@@ -83,7 +113,7 @@ Análise feita com build + rollup-visualizer, Performance Advisor do Supabase,
 **Pendente fora do repo:** a parte de `services/ai` só vale depois de
 reimplantar o serviço na VPS (só pelo MacBook do Marco).
 
-**Visto e não tratado:** `generate-insights` usa mês calendário, não o ciclo de
+**Visto e não tratado (o primeiro foi corrigido em 05/12, ver acima):** `generate-insights` usa mês calendário, não o ciclo de
 cobrança; `process-scheduled-exports` chama `export-data` com service role, sem
 contexto de usuário — a exportação agendada não sairia por usuário.
 

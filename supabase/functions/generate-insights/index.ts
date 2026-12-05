@@ -3,6 +3,12 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 import { AIServiceError, bearerToken, callAIService } from '../_shared/aiService.ts';
 
 import { corsHeaders } from '../_shared/cors.ts';
+import {
+  billingPeriodFor,
+  describePeriod,
+  previousBillingPeriod,
+  todayInSaoPaulo,
+} from '../_shared/billingPeriod.ts';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -47,18 +53,20 @@ serve(async (req) => {
       auth: { persistSession: false }
     });
 
-    // Calculate current month range
-    const now = new Date();
-    const currentMonth = now.toISOString().slice(0, 7);
-    const monthStart = `${currentMonth}-01`;
-    const nextMonthDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const nextMonth = nextMonthDate.toISOString().slice(0, 10);
+    // Ciclo de faturamento do usuário, não mês civil: a mesma régua do
+    // Dashboard e dos Relatórios. Antes o insight comparava meses civis e
+    // contradizia os números da tela para quem fecha o ciclo fora do dia 1.
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("billing_cycle_day, monthly_goal")
+      .eq("id", userId)
+      .maybeSingle();
 
-    // Previous month for comparison
-    const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const prevMonth = prevMonthDate.toISOString().slice(0, 7);
-    const prevMonthStart = `${prevMonth}-01`;
-    const prevMonthEnd = monthStart;
+    const cycle = billingPeriodFor(profile?.billing_cycle_day, todayInSaoPaulo());
+    const previousCycle = previousBillingPeriod(profile?.billing_cycle_day, cycle);
+    // Chave de `monthly_goals.month` e `category_goals.month`.
+    const currentMonth = cycle.label;
+    const cycleDescription = describePeriod(cycle);
 
     console.log(`📊 Generating insights for user ${userId}`);
 
@@ -76,14 +84,14 @@ serve(async (req) => {
         .from("expenses")
         .select(expenseColumns)
         .eq("user_id", userId)
-        .gte("date", monthStart)
-        .lt("date", nextMonth),
+        .gte("date", cycle.start)
+        .lt("date", cycle.end),
       supabase
         .from("expenses")
         .select("amount")
         .eq("user_id", userId)
-        .gte("date", prevMonthStart)
-        .lt("date", prevMonthEnd),
+        .gte("date", previousCycle.start)
+        .lt("date", previousCycle.end),
       supabase
         .from("monthly_goals")
         .select("total_limit")
@@ -116,12 +124,16 @@ serve(async (req) => {
       .slice(0, 3);
 
     // Prepare context for AI
-    const monthlyGoalValue = goal?.total_limit || 0;
+    // Mesma regra do Dashboard: meta do ciclo; sem ela, a do perfil (a que o
+    // usuário informou no onboarding).
+    const monthlyGoalValue = Number(goal?.total_limit ?? profile?.monthly_goal ?? 0);
     const goalProgress = monthlyGoalValue > 0 ? (currentTotal / monthlyGoalValue * 100) : 0;
     const monthVariation = previousTotal > 0 ? ((currentTotal - previousTotal) / previousTotal * 100) : 0;
 
     const context = {
       currentMonth: currentMonth,
+      cycleStart: cycle.start,
+      cycleEnd: cycle.end,
       currentTotal: currentTotal.toFixed(2),
       previousTotal: previousTotal.toFixed(2),
       monthVariation: monthVariation.toFixed(1),
@@ -150,7 +162,9 @@ serve(async (req) => {
     const { insights: generated, fallback } = await callAIService<{ insights: unknown[]; fallback: boolean }>(
       '/v1/insights',
       {
-        currentMonth,
+        // O serviço usa este texto no prompt ("ciclo de 05/11 a 04/12") e na
+        // chave do cache, então ciclo novo = insight novo.
+        currentMonth: cycleDescription,
         currentTotal,
         previousTotal,
         monthVariation: Number(monthVariation.toFixed(1)),

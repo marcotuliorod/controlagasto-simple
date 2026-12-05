@@ -1,5 +1,5 @@
 /**
- * Geração de insights sobre os gastos do mês.
+ * Geração de insights sobre os gastos do ciclo de faturamento.
  *
  * Mantém o fallback determinístico que o código antigo já tinha: se o modelo
  * falhar ou devolver algo inaproveitável, o usuário ainda recebe um insight
@@ -117,22 +117,22 @@ function normalizeInsights(raw: unknown): Insight[] {
 function localInsights(context: InsightsContext): Insight[] {
   const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const insights: Insight[] = [
-    { type: "info", message: `📊 Você gastou ${brl(context.currentTotal)} em ${context.currentMonth}.` },
+    { type: "info", message: `📊 Você gastou ${brl(context.currentTotal)} no ciclo de ${context.currentMonth}.` },
   ];
 
   if (context.monthlyGoal > 0) {
     insights.push(
       context.goalProgress >= 100
         ? { type: "warning", message: `⚠️ Você ultrapassou a meta de ${brl(context.monthlyGoal)}.` }
-        : { type: "positive", message: `✅ Você usou ${context.goalProgress}% da meta do mês.` },
+        : { type: "positive", message: `✅ Você usou ${context.goalProgress}% do limite do ciclo.` },
     );
   }
 
   if (context.previousTotal > 0 && context.monthVariation !== 0) {
     insights.push(
       context.monthVariation > 0
-        ? { type: "warning", message: `⚠️ Seus gastos subiram ${context.monthVariation}% em relação ao mês anterior.` }
-        : { type: "positive", message: `✅ Seus gastos caíram ${Math.abs(context.monthVariation)}% em relação ao mês anterior.` },
+        ? { type: "warning", message: `⚠️ Seus gastos subiram ${context.monthVariation}% em relação ao ciclo anterior.` }
+        : { type: "positive", message: `✅ Seus gastos caíram ${Math.abs(context.monthVariation)}% em relação ao ciclo anterior.` },
     );
   }
 

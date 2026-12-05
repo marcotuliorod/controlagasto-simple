@@ -1,13 +1,19 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 
 import { corsHeaders } from '../_shared/cors.ts';
+import {
+  billingPeriodFor,
+  previousBillingPeriod,
+  todayInSaoPaulo,
+} from '../_shared/billingPeriod.ts';
+import { categoryIncreases } from '../_shared/goalAlert.ts';
 
-interface CategoryExpense {
-  amount: number;
-  category_id: string | null;
-  categories?: { name: string; color: string } | null;
-}
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -15,171 +21,98 @@ serve(async (req) => {
   }
 
   try {
-    const authHeader = req.headers.get('Authorization');
-    if (!authHeader) {
-      throw new Error('Missing authorization header');
+    // Disparada só pelo pg_cron: não há usuário para autenticar, a prova é o
+    // segredo compartilhado. Sem segredo configurado, falha fechada.
+    const cronSecret = Deno.env.get('CRON_SECRET');
+    if (!cronSecret) {
+      console.error('CRON_SECRET environment variable is not configured');
+      return json({ error: 'Erro de configuração do servidor' }, 500);
+    }
+    if (req.headers.get('X-Cron-Secret') !== cronSecret) {
+      console.error('Unauthorized access attempt to check-category-variations');
+      return json({ error: 'Não autorizado' }, 401);
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const supabase = createClient(supabaseUrl, supabaseKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false
-      }
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
     });
+    const today = todayInSaoPaulo();
 
-    const token = authHeader.replace('Bearer ', '');
-    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
-    
-    if (userError || !user) {
-      throw new Error('Invalid user token');
-    }
+    const { data: profiles, error: profilesError } = await supabase
+      .from('profiles')
+      .select('id, billing_cycle_day');
+    if (profilesError) throw profilesError;
 
-    console.log('Checking category variations for user:', user.id);
-
-    // Ciclo de faturamento do usuário, não mês civil — a mesma régua do
-    // Dashboard e dos Relatórios. Antes esta função comparava meses civis e o
-    // alerta contradizia os números da tela para quem fecha o ciclo no dia 10.
-    const now = new Date();
-    // "Hoje" no fuso do usuário: depois das 21h o UTC já está no dia seguinte.
-    const today = now.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-    const period = async (reference: string) => {
-      const { data, error } = await supabase
-        .rpc('get_billing_period', { p_user_id: user.id, p_reference_date: reference })
-        .single();
-      if (error || !data) throw error ?? new Error('Período de faturamento indisponível');
-      return data as { start_date: string; end_date: string };
-    };
-    const currentCycle = await period(today);
-    const dayBefore = new Date(`${currentCycle.start_date}T12:00:00Z`);
-    dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
-    const previousCycle = await period(dayBefore.toISOString().slice(0, 10));
-
-    const currentMonthStart = currentCycle.start_date;
-    const currentMonthEnd = currentCycle.end_date;
-    const previousMonthStart = previousCycle.start_date;
-    const previousMonthEnd = previousCycle.end_date;
-
-    // Fetch current month expenses
-    const { data: currentExpenses, error: currentError } = await supabase
-      .from('expenses')
-      .select('amount, category_id, categories(name, color)')
-      .eq('user_id', user.id)
-      .gte('date', currentMonthStart)
-      .lt('date', currentMonthEnd);
-
-    if (currentError) throw currentError;
-
-    // Fetch previous month expenses
-    const { data: previousExpenses, error: previousError } = await supabase
-      .from('expenses')
-      .select('amount, category_id, categories(name, color)')
-      .eq('user_id', user.id)
-      .gte('date', previousMonthStart)
-      .lt('date', previousMonthEnd);
-
-    if (previousError) throw previousError;
-
-    // Calculate totals by category
-    const calculateCategoryTotals = (expenses: CategoryExpense[]) => {
-      const totals: Record<string, { total: number; name: string; color: string }> = {};
-      expenses?.forEach(exp => {
-        const catId = exp.category_id || 'uncategorized';
-        if (!totals[catId]) {
-          totals[catId] = {
-            total: 0,
-            name: exp.categories?.name || 'Sem categoria',
-            color: exp.categories?.color || '#6b7280'
-          };
-        }
-        totals[catId].total += Number(exp.amount);
-      });
+    type Row = { amount: number; category_id: string | null; categories?: { name: string } | null };
+    const totalsByCategory = (rows: Row[]) => {
+      const totals: Record<string, { total: number; name: string }> = {};
+      for (const row of rows) {
+        const id = row.category_id || 'uncategorized';
+        totals[id] ??= { total: 0, name: row.categories?.name || 'Sem categoria' };
+        totals[id].total += Number(row.amount);
+      }
       return totals;
     };
 
-    const currentTotals = calculateCategoryTotals(currentExpenses || []);
-    const previousTotals = calculateCategoryTotals(previousExpenses || []);
+    let usersChecked = 0;
+    let alertsCreated = 0;
 
-    // Find significant variations (>20%)
-    const alerts = [];
-    const allCategories = new Set([...Object.keys(currentTotals), ...Object.keys(previousTotals)]);
+    for (const profile of profiles ?? []) {
+      try {
+        // Ciclo de faturamento do usuário, não mês civil — a mesma régua do
+        // Dashboard e dos Relatórios.
+        const cycle = billingPeriodFor(profile.billing_cycle_day, today);
+        const previous = previousBillingPeriod(profile.billing_cycle_day, cycle);
 
-    for (const catId of allCategories) {
-      const current = currentTotals[catId]?.total || 0;
-      const previous = previousTotals[catId]?.total || 0;
+        const expensesIn = async (start: string, end: string) => {
+          const { data, error } = await supabase
+            .from('expenses')
+            .select('amount, category_id, categories(name)')
+            .eq('user_id', profile.id)
+            .gte('date', start)
+            .lt('date', end);
+          if (error) throw error;
+          return (data ?? []) as unknown as Row[];
+        };
 
-      if (previous === 0 && current > 0) {
-        // New category spending
-        alerts.push({
-          type: 'new_category',
-          category_id: catId,
-          category_name: currentTotals[catId].name,
-          current_amount: current,
-          variation_percent: 100
-        });
-      } else if (previous > 0) {
-        const variation = ((current - previous) / previous) * 100;
-        
-        if (Math.abs(variation) >= 20) {
-          alerts.push({
-            type: variation > 0 ? 'increase' : 'decrease',
-            category_id: catId,
-            category_name: currentTotals[catId]?.name || previousTotals[catId].name,
-            current_amount: current,
-            previous_amount: previous,
-            variation_percent: variation
+        const [currentRows, previousRows] = await Promise.all([
+          expensesIn(cycle.start, cycle.end),
+          expensesIn(previous.start, previous.end),
+        ]);
+        if (currentRows.length === 0 || previousRows.length === 0) continue;
+        usersChecked++;
+
+        const increases = categoryIncreases(
+          totalsByCategory(currentRows),
+          totalsByCategory(previousRows),
+        );
+
+        for (const increase of increases) {
+          // Índice único por (usuário, ciclo, categoria): um aviso por
+          // categoria por ciclo, mesmo com o job rodando todo dia.
+          const { error } = await supabase.from('notifications').insert({
+            user_id: profile.id,
+            type: 'category_variation',
+            ref_month: cycle.label,
+            payload: { type: 'increase', ...increase },
+            read: false,
           });
+          if (!error) alertsCreated++;
+          else if (error.code !== '23505') {
+            console.error(`Erro ao criar alerta de variação para ${profile.id}:`, error);
+          }
         }
+      } catch (userError) {
+        console.error(`Erro ao processar usuário ${profile.id}:`, userError);
       }
     }
 
-    // Create notifications for significant alerts
-    const notifications = alerts.map(alert => ({
-      user_id: user.id,
-      type: 'category_variation',
-      payload: alert,
-      ref_month: now.toISOString().slice(0, 7),
-      created_at: new Date().toISOString()
-    }));
-
-    if (notifications.length > 0) {
-      const { error: notifError } = await supabase
-        .from('notifications')
-        .insert(notifications);
-
-      if (notifError) {
-        console.error('Error creating notifications:', notifError);
-      }
-    }
-
-    console.log(`Created ${notifications.length} variation alerts for user ${user.id}`);
-
-    return new Response(
-      JSON.stringify({ 
-        success: true, 
-        alerts_created: notifications.length,
-        alerts 
-      }),
-      { 
-        headers: { 
-          ...corsHeaders, 
-          'Content-Type': 'application/json' 
-        } 
-      }
-    );
-
-  } catch (error) {
+    console.log(`Variação por categoria: ${usersChecked} usuários, ${alertsCreated} alertas`);
+    return json({ success: true, usersChecked, alertsCreated });
+  } catch (error: unknown) {
     console.error('Error checking category variations:', error);
-    return new Response(
-      JSON.stringify({ success: false, error: String(error) }),
-      { 
-        headers: { 
-          ...corsHeaders, 
-          'Content-Type': 'application/json' 
-        },
-        status: 500 
-      }
-    );
+    return json({ success: false, error: error instanceof Error ? error.message : String(error) }, 500);
   }
 });

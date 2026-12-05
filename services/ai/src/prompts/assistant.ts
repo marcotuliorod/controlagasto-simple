@@ -51,9 +51,9 @@ export function buildAssistantSystemPrompt(context: AssistantContext): string {
 
 CONTEXTO DO USUÁRIO
 
-GASTOS DO MÊS ATUAL:
+GASTOS DO CICLO DE FATURAMENTO ATUAL:
 - Total gasto: ${brl(context.totalSpent)}
-- Meta mensal: ${brl(context.monthlyGoal)}
+- Limite do ciclo: ${brl(context.monthlyGoal)}
 - Percentual usado: ${context.percentageUsed}%
 ${categorias ? `- Top categorias:\n${categorias}` : "- Sem categorias registradas"}${saude}
 

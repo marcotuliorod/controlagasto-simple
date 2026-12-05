@@ -1089,12 +1089,6 @@ export type Database = {
       }
       get_unlock_progress: { Args: never; Returns: Json }
       invoke_edge_function: { Args: { function_name: string }; Returns: number }
-      sum_expenses_in_month: {
-        Args: { p_month: string; p_user_id: string }
-        Returns: {
-          sum: number
-        }[]
-      }
       upsert_monthly_goals: {
         Args: { p_limit: number; p_months: string[]; p_user_id: string }
         Returns: undefined

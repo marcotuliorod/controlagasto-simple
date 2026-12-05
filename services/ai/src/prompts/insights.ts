@@ -16,9 +16,11 @@ Diretrizes:
 - Seja objetivo (máximo 2 frases por insight)
 - Use emojis apropriados (✅, ⚠️, 💡, 📊, 🎯, etc.)
 - Texto simples: não use markdown (nada de **negrito**, # títulos ou listas)
+- Os dados são do ciclo de faturamento do usuário, que pode não coincidir com o mês civil: diga "ciclo", nunca "mês"
 - Escreva em português do Brasil`;
 
 export interface InsightsContext {
+  /** Período do ciclo como o usuário lê ("05/11 a 04/12"). O nome do campo é legado. */
   currentMonth: string;
   currentTotal: number;
   previousTotal: number;
@@ -43,10 +45,10 @@ export function buildInsightsUserPrompt(context: InsightsContext): string {
     .join("\n");
 
   return [
-    `Analise estes dados financeiros de ${context.currentMonth}:`,
+    `Analise estes dados financeiros do ciclo de ${context.currentMonth}:`,
     "",
-    `Gastos: ${brl(context.currentTotal)} este mês (${brl(context.previousTotal)} no mês anterior = ${context.monthVariation}% de variação)`,
-    `Meta mensal: ${brl(context.monthlyGoal)} (${context.goalProgress}% atingido)`,
+    `Gastos: ${brl(context.currentTotal)} neste ciclo (${brl(context.previousTotal)} no ciclo anterior = ${context.monthVariation}% de variação)`,
+    `Limite do ciclo: ${brl(context.monthlyGoal)} (${context.goalProgress}% usado)`,
     `Total de transações: ${context.totalExpenses}`,
     "",
     categorias ? `Top categorias:\n${categorias}` : "Sem categorias registradas.",
