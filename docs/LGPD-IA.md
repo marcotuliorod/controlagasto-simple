@@ -72,6 +72,12 @@ precisa devolver. Redigi-lo quebraria a funcionalidade sem ganho de privacidade.
   foram processados por IA?" — relevante para direito de acesso.
 - **Localização do processamento** não está fixada por configuração.
 
+**Decisão de 05/12/2026:** Gemini no plano pago, em que o conteúdo não é usado
+para treinar modelos (o plano gratuito usa). O processamento é nos EUA, então
+há transferência internacional, e a política de privacidade precisa dizer isso
+(#68). Avaliação, incluindo a Maritaca com processamento no Brasil:
+https://claude.ai/artifact/KjnqRiwHR9PKx5aE35oRbP.
+
 ## Regras para quem for mexer
 
 1. **Não envie o que não for necessário.** `generate-insights` é a referência:

@@ -7,6 +7,8 @@
 import { createGeminiProvider } from "./providers/gemini.ts";
 import { createFallbackProvider } from "./providers/fallback.ts";
 import type { LLMProvider } from "./providers/types.ts";
+import { withBudget } from "./providers/budget.ts";
+import { MonthlyBudget } from "./shared/budget.ts";
 import { createKeyResolver, jwksUrlFor, type KeyResolver } from "./http/auth.ts";
 
 export interface Config {
@@ -39,25 +41,41 @@ function buildProvider(): LLMProvider {
   switch (kind) {
     case "gemini": {
       const apiKey = required("GEMINI_API_KEY");
-      const primary = createGeminiProvider({
-        apiKey,
-        ...(process.env["AI_MODEL"] && { model: process.env["AI_MODEL"] }),
-      });
+      const budget = buildBudget();
+      const gemini = (model?: string) => {
+        const provider = createGeminiProvider({ apiKey, ...(model && { model }) });
+        const modelName = provider.name.replace(/^gemini:/, "");
+        return budget ? withBudget(provider, modelName, budget) : provider;
+      };
+      const primary = gemini(process.env["AI_MODEL"] || undefined);
 
       // Modelo reserva, opcional: mesmo fornecedor e mesma chave, outro modelo.
       // Usado só quando o principal responde 429/503/5xx (ver fallback.ts).
       const fallbackModel = process.env["AI_FALLBACK_MODEL"]?.trim();
       if (!fallbackModel) return primary;
 
-      return createFallbackProvider(
-        primary,
-        createGeminiProvider({ apiKey, model: fallbackModel }),
-      );
+      return createFallbackProvider(primary, gemini(fallbackModel));
     }
     default:
       // Falha no boot, não na primeira requisição do usuário.
       throw new Error(`AI_PROVIDER desconhecido: "${kind}". Suportados: gemini.`);
   }
+}
+
+/**
+ * Teto mensal de gasto com IA (shared/budget.ts). Sem AI_MONTHLY_BUDGET_BRL,
+ * não há teto: o stack local e os testes não precisam configurar nada.
+ */
+function buildBudget(): MonthlyBudget | undefined {
+  const raw = process.env["AI_MONTHLY_BUDGET_BRL"]?.trim();
+  if (!raw) return undefined;
+  const monthlyBrl = Number(raw);
+  const usdToBrl = Number(process.env["AI_USD_BRL"]?.trim() || "6");
+  if (!(monthlyBrl > 0) || !(usdToBrl > 0)) {
+    throw new Error("AI_MONTHLY_BUDGET_BRL e AI_USD_BRL precisam ser números positivos.");
+  }
+  const file = process.env["AI_BUDGET_FILE"]?.trim();
+  return new MonthlyBudget({ monthlyBrl, usdToBrl, ...(file && { file }) });
 }
 
 /**

@@ -30,6 +30,9 @@ Nenhum arquivo em `domain/` importa de `providers/` além de `providers/types.ts
 | `AI_PROVIDER` | não | `gemini` | Adapter a usar |
 | `AI_MODEL` | não | `gemini-3.5-flash` | Sobrescreve o modelo |
 | `AI_FALLBACK_MODEL` | não | — | Modelo reserva, mesma chave. Só é chamado quando o principal responde 429, 503 ou outro 5xx (ver `providers/fallback.ts`). Vazio = sem reserva |
+| `AI_MONTHLY_BUDGET_BRL` | não | — | Teto de gasto com IA por mês, em R$. Passado o teto, as chamadas respondem `quota_exceeded` (mensagem neutra ao usuário) até virar o mês (UTC). Vazio = sem teto. Preços por modelo em `src/shared/budget.ts` |
+| `AI_USD_BRL` | não | `6` | Câmbio usado na conta do teto. Mais alto que o real, para errar do lado seguro |
+| `AI_BUDGET_FILE` | não | — | Arquivo onde o total do mês fica guardado entre restarts (no compose: `/data/budget.json`) |
 | `PORT` | não | `8787` | Porta HTTP |
 | `ALLOWED_ORIGINS` | não | `http://localhost:8080` | Origens de CORS, separadas por vírgula |
 

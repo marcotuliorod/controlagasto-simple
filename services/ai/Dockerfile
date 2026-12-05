@@ -17,6 +17,10 @@ ENV NODE_ENV=production
 ENV PORT=8787
 EXPOSE 8787
 
+# Pasta do teto mensal de gasto (AI_BUDGET_FILE). O volume nomeado do compose
+# herda este dono, então o usuário node consegue gravar.
+RUN mkdir -p /data && chown node:node /data
+
 # Não roda como root.
 USER node
 
