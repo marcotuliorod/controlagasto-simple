@@ -244,7 +244,13 @@ export default function EditExpense() {
         >
           <div className={rowClass}>
             <span className="shrink-0" id="category-label">Categoria</span>
-            <Select value={categoryId} onValueChange={setCategoryId}>
+            {/* key: o Select do Radix só mostra o rótulo se o item existir quando o
+                value chega; categorias e contas carregam depois do gasto. */}
+            <Select
+              key={`cat-${categories.length}-${categoryId}`}
+              value={categoryId}
+              onValueChange={setCategoryId}
+            >
               <SelectTrigger
                 id="category"
                 aria-labelledby="category-label"
@@ -269,7 +275,11 @@ export default function EditExpense() {
           )}
           <div className={rowClass}>
             <span className="shrink-0" id="account-label">Conta</span>
-            <Select value={accountId} onValueChange={setAccountId}>
+            <Select
+              key={`acc-${accounts?.length ?? 0}-${accountId}`}
+              value={accountId}
+              onValueChange={setAccountId}
+            >
               <SelectTrigger
                 id="account"
                 aria-labelledby="account-label"

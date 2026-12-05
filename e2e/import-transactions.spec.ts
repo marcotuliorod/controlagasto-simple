@@ -295,6 +295,14 @@ test.describe('Importação de extrato', () => {
     await page.getByRole('option', { name: /Lazer/ }).click();
     await confirmarImportacao(page);
 
+    // Editar o gasto abre com a categoria gravada, não com "Escolher": o
+    // Select do Radix recebia o value antes de as categorias carregarem.
+    await page.goto('/expenses');
+    await waitForPageLoad(page);
+    await page.getByLabel('Buscar gastos').fill(token);
+    await page.getByRole('link', { name: new RegExp(`^Editar gasto .*${token}`, 'i') }).first().click();
+    await expect(page.locator('#category')).toContainText('Lazer', { timeout: 15000 });
+
     // Outro arquivo, outro valor (não é duplicata), mesmo estabelecimento.
     await enviarCsv(page, 'extrato-categoria-2.csv', [`${data};${loja};-47,80`]);
     await expect(
