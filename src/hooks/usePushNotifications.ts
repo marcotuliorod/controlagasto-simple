@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { toast } from "sonner";
 import { urlBase64ToUint8Array, isValidVapidKey } from "@/lib/pushUtils";
 import { getErrorMessage } from "@/lib/errorUtils";
@@ -130,7 +131,7 @@ export function usePushNotifications() {
     try {
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await getSessionUser();
       if (!user) return;
 
       const subscriptionJson = subscription.toJSON();
@@ -161,7 +162,7 @@ export function usePushNotifications() {
     try {
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await getSessionUser();
       if (!user) return;
 
       const { error } = await supabase
@@ -187,7 +188,7 @@ export function usePushNotifications() {
     }
 
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) {
         toast.error("Você precisa estar logado");
         return { success: false };

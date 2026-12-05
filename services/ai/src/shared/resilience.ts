@@ -12,6 +12,12 @@ export interface RetryOptions {
   attempts?: number;
   /** Atraso base do backoff exponencial, em ms. */
   baseDelayMs?: number;
+  /**
+   * Maior espera aceitável entre tentativas. Se o provedor pedir mais que
+   * isso (`AIError.retryAfterMs`), desiste na hora: o usuário está esperando
+   * a resposta, e re-tentar antes do prazo só gasta cota e devolve outro 429.
+   */
+  maxRetryDelayMs?: number;
   signal?: AbortSignal;
 }
 
@@ -36,7 +42,7 @@ const sleep = (ms: number, signal?: AbortSignal) =>
  */
 export async function withRetry<T>(
   fn: (attempt: number) => Promise<T>,
-  { attempts = 3, baseDelayMs = 500, signal }: RetryOptions = {},
+  { attempts = 3, baseDelayMs = 500, maxRetryDelayMs = 10_000, signal }: RetryOptions = {},
 ): Promise<T> {
   let lastError: unknown;
 
@@ -47,11 +53,35 @@ export async function withRetry<T>(
       lastError = error;
       const retryable = error instanceof AIError && error.retryable;
       if (!retryable || attempt === attempts) break;
-      await sleep(baseDelayMs * 2 ** (attempt - 1), signal);
+
+      const backoff = baseDelayMs * 2 ** (attempt - 1);
+      const requested = error instanceof AIError ? (error.retryAfterMs ?? 0) : 0;
+      if (requested > maxRetryDelayMs) break;
+      await sleep(Math.max(backoff, requested), signal);
     }
   }
 
   throw lastError;
+}
+
+/**
+ * Retry com orçamento total de tempo, além do timeout de cada tentativa.
+ *
+ * Sem o teto total, 3 tentativas de 45 s viravam até 2 min+ de espera — e no
+ * extrato, 3 × 120 s passavam muito do prazo da edge function que chama o
+ * serviço, que desistia antes. Aqui a última tentativa nunca começa depois do
+ * prazo: o `withTimeout` externo corta tudo em `totalMs`.
+ */
+export function withRetryBudget<T>(
+  { attemptMs, totalMs, signal, ...retry }: RetryOptions & { attemptMs: number; totalMs: number },
+  fn: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  return withTimeout(
+    totalMs,
+    (budgetSignal) =>
+      withRetry(() => withTimeout(attemptMs, fn, budgetSignal), { ...retry, signal: budgetSignal }),
+    signal,
+  );
 }
 
 /**

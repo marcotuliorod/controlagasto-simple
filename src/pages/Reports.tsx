@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -94,7 +95,7 @@ export default function Reports() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) return;
 
       // Calcular intervalo inclusivo-exclusivo (mais robusto)
@@ -283,7 +284,7 @@ export default function Reports() {
       }));
 
       const filename = `despesas_${dateFrom}_${dateTo}`;
-      exportToXLSX(exportData, filename);
+      await exportToXLSX(exportData, filename);
       
       toast.success("XLSX exportado com sucesso");
     } catch (error: unknown) {

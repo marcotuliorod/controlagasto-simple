@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { toast } from "sonner";
 import { getCurrentMonth } from "@/lib/currencyUtils";
 
@@ -20,7 +21,7 @@ export function useCurrentMonthGoal() {
   return useQuery({
     queryKey: ["currentMonthGoal", currentMonth],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       
       if (!user) {
         throw new Error("Usuário não autenticado");
@@ -51,7 +52,7 @@ export function useUpsertMonthlyGoal() {
 
   return useMutation({
     mutationFn: async ({ month, totalLimit }: { month: string; totalLimit: number }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       
       if (!user) {
         throw new Error("Usuário não autenticado");
@@ -100,7 +101,7 @@ export function useUpsertMultipleGoalsRPC() {
 
   return useMutation({
     mutationFn: async ({ months, totalLimit }: { months: string[]; totalLimit: number }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       
       if (!user) {
         throw new Error("Usuário não autenticado");

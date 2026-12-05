@@ -13,7 +13,7 @@
  */
 import type { LLMProvider, Message } from "../providers/types.ts";
 import { AIError } from "../shared/errors.ts";
-import { withRetry, withTimeout } from "../shared/resilience.ts";
+import { withRetryBudget } from "../shared/resilience.ts";
 import { pseudonymizeName } from "../shared/redaction.ts";
 import { buildAssistantSystemPrompt, type AssistantContext } from "../prompts/assistant.ts";
 
@@ -40,7 +40,9 @@ export interface FinancialAssistant {
   ask(options: AskOptions): Promise<AssistantReply>;
 }
 
-const ASSISTANT_TIMEOUT_MS = 45_000;
+const ASSISTANT_ATTEMPT_MS = 40_000;
+/** Teto total: o usuário está olhando o "digitando…". Abaixo dos 60 s da edge. */
+const ASSISTANT_TOTAL_MS = 55_000;
 const TEMPERATURE = 0.7;
 /**
  * O prompt já pede 3-4 parágrafos; 1500 dá folga sem permitir resposta
@@ -72,24 +74,19 @@ export function createFinancialAssistant(provider: LLMProvider): FinancialAssist
         { role: "user", parts: [{ type: "text", text: sanitize(trimmed) }] },
       ];
 
-      const result = await withRetry(
-        () =>
-          withTimeout(
-            ASSISTANT_TIMEOUT_MS,
-            (timeoutSignal) =>
-              provider.complete({
-                system: buildAssistantSystemPrompt(context),
-                messages,
-                temperature: TEMPERATURE,
-                maxOutputTokens: MAX_OUTPUT_TOKENS,
-                // Conversa curta e didática não se beneficia de raciocínio
-                // longo, e ele competiria pelo mesmo orçamento da resposta.
-                reasoning: "disabled",
-                signal: timeoutSignal,
-              }),
-            signal,
-          ),
-        { signal },
+      const result = await withRetryBudget(
+        { attemptMs: ASSISTANT_ATTEMPT_MS, totalMs: ASSISTANT_TOTAL_MS, signal },
+        (timeoutSignal) =>
+          provider.complete({
+            system: buildAssistantSystemPrompt(context),
+            messages,
+            temperature: TEMPERATURE,
+            maxOutputTokens: MAX_OUTPUT_TOKENS,
+            // Conversa curta e didática não se beneficia de raciocínio
+            // longo, e ele competiria pelo mesmo orçamento da resposta.
+            reasoning: "disabled",
+            signal: timeoutSignal,
+          }),
       );
 
       const message = result.text.trim();

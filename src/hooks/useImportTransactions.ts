@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { toast } from "sonner";
 import type { TransactionClassification } from "@/lib/bankPatterns";
 import { messageFromInvokeError } from '@/lib/functionErrors';
@@ -182,7 +183,7 @@ export function useImportTransactions() {
       fileName: string;
       fileType: string;
     }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error('User not authenticated');
 
       const selectedTransactions = transactions.filter(t => t.selected !== false);
@@ -276,7 +277,7 @@ export function useImportTransactions() {
   const savedMappings = useQuery({
     queryKey: ['import-mappings'],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) return [];
 
       const { data, error } = await supabase
@@ -298,7 +299,7 @@ export function useImportTransactions() {
       bankName: string; 
       mapping: ColumnMapping;
     }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error('User not authenticated');
 
       // First try to find existing mapping

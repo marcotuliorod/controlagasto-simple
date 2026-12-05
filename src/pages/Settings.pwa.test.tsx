@@ -19,7 +19,7 @@ vi.mock('@/hooks/usePushNotifications', () => ({
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     auth: {
-      getUser: vi.fn().mockResolvedValue({ data: { user: { id: '123' } } }),
+      getSession: vi.fn().mockResolvedValue({ data: { session: { user: { id: '123' } } } }),
     },
     functions: {
       invoke: vi.fn().mockResolvedValue({ data: { sent: 1, removed: 0 } }),

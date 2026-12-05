@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { toast } from "sonner";
 
 export interface SavedFilter {
@@ -31,7 +32,7 @@ export const useSavedFilters = () => {
 
   const saveFilter = useMutation({
     mutationFn: async (filterData: Omit<SavedFilter, "id" | "user_id" | "created_at" | "updated_at">) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase.from("saved_filters").insert({

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { toast } from "sonner";
 
 export interface ScheduledExport {
@@ -34,7 +35,7 @@ export const useScheduledExports = () => {
 
   const createExport = useMutation({
     mutationFn: async (exportData: Omit<ScheduledExport, "id" | "user_id" | "created_at" | "updated_at" | "last_run_at">) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase.from("scheduled_exports").insert({

@@ -15,7 +15,7 @@
  */
 import type { LLMProvider } from "../providers/types.ts";
 import { AIError } from "../shared/errors.ts";
-import { withRetry, withTimeout } from "../shared/resilience.ts";
+import { withRetryBudget } from "../shared/resilience.ts";
 import { redact, type RedactionKind } from "../shared/redaction.ts";
 import {
   STATEMENT_SCHEMA,
@@ -60,7 +60,13 @@ export interface TransactionClassification {
 }
 
 /** Extratos são maiores e mais lentos que cupons. */
-const STATEMENT_TIMEOUT_MS = 120_000;
+const STATEMENT_ATTEMPT_MS = 120_000;
+/**
+ * Teto total abaixo dos 130 s com que a edge function (process-import-file)
+ * espera o serviço. Antes eram até 3 × 120 s: a edge já tinha desistido e o
+ * serviço seguia gastando chamadas ao modelo para ninguém.
+ */
+const STATEMENT_TOTAL_MS = 125_000;
 const MAX_OUTPUT_TOKENS = 16_000;
 /** Baixa, porque extração deve ser reprodutível — mesmo valor do código antigo. */
 const TEMPERATURE = 0.1;
@@ -74,24 +80,19 @@ export function createTransactionClassification(
     userParts: Parameters<LLMProvider["complete"]>[0]["messages"][number]["parts"],
     signal?: AbortSignal,
   ) {
-    return withRetry(
-      () =>
-        withTimeout(
-          STATEMENT_TIMEOUT_MS,
-          (timeoutSignal) =>
-            provider.complete({
-              system: STATEMENT_SYSTEM_PROMPT,
-              messages: [{ role: "user", parts: userParts }],
-              schema: provider.supports("structuredOutput")
-                ? (STATEMENT_SCHEMA as unknown as Record<string, unknown>)
-                : undefined,
-              temperature: TEMPERATURE,
-              maxOutputTokens: MAX_OUTPUT_TOKENS,
-              signal: timeoutSignal,
-            }),
-          signal,
-        ),
-      { signal },
+    return withRetryBudget(
+      { attemptMs: STATEMENT_ATTEMPT_MS, totalMs: STATEMENT_TOTAL_MS, signal },
+      (timeoutSignal) =>
+        provider.complete({
+          system: STATEMENT_SYSTEM_PROMPT,
+          messages: [{ role: "user", parts: userParts }],
+          schema: provider.supports("structuredOutput")
+            ? (STATEMENT_SCHEMA as unknown as Record<string, unknown>)
+            : undefined,
+          temperature: TEMPERATURE,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          signal: timeoutSignal,
+        }),
     );
   }
 

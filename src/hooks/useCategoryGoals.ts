@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { toast } from "sonner";
 import { useBillingCycle } from "./useBillingCycle";
 import { useMemo } from "react";
@@ -27,7 +28,7 @@ export function useCurrentMonthCategoryGoals() {
   return useQuery({
     queryKey: ["categoryGoals", currentCycle],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       
       if (!user) throw new Error("Usuário não autenticado");
 
@@ -69,7 +70,7 @@ export function useUpsertCategoryGoal() {
       month: string;
       limitAmount: number;
     }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       
       if (!user) throw new Error("Usuário não autenticado");
 

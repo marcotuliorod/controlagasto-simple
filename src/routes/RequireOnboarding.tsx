@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 
 export default function RequireOnboarding() {
   const [isLoading, setIsLoading] = useState(true);
@@ -12,7 +13,7 @@ export default function RequireOnboarding() {
 
   const checkOnboardingStatus = async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) {
         setNeedsOnboarding(false);
         setIsLoading(false);

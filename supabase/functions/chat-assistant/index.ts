@@ -176,6 +176,9 @@ serve(async (req) => {
         },
       },
       bearerToken(authHeader),
+      // O serviço desiste em 55 s (ASSISTANT_TOTAL_MS); 130 s aqui só deixava
+      // o usuário olhando o "digitando…" por mais tempo do que adianta.
+      60_000,
     );
 
     // Save messages to database
