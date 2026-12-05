@@ -26,3 +26,18 @@ describe("loadConfig: modelo reserva", () => {
     );
   });
 });
+
+describe("loadConfig: teto mensal", () => {
+  it("valor inválido falha no boot", () => {
+    stubBaseEnv();
+    vi.stubEnv("AI_MONTHLY_BUDGET_BRL", "vinte");
+    expect(() => loadConfig()).toThrow(/AI_MONTHLY_BUDGET_BRL/);
+  });
+
+  it("com teto, o nome do provider não muda", () => {
+    stubBaseEnv();
+    vi.stubEnv("AI_FALLBACK_MODEL", "");
+    vi.stubEnv("AI_MONTHLY_BUDGET_BRL", "20");
+    expect(loadConfig().provider.name).toBe("gemini:modelo-principal");
+  });
+});

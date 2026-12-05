@@ -16,6 +16,9 @@ services:
         max-file: "3"
     env_file:
       - .env
+    # Total gasto no mês (AI_BUDGET_FILE=/data/budget.json) sobrevive a restart.
+    volumes:
+      - ai-data:/data
     expose:
       - "8787"
     # Sem "ports:" de propósito — quem fala com o mundo é o Traefik já
@@ -29,3 +32,6 @@ services:
       - traefik.http.routers.entenda-ai.rule=Host(`${AI_DOMAIN}`)
       - traefik.http.routers.entenda-ai.tls.certresolver=letsencrypt
       - traefik.http.services.entenda-ai.loadbalancer.server.port=8787
+
+volumes:
+  ai-data:

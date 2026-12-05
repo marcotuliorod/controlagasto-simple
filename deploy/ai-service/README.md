@@ -185,3 +185,21 @@ roda. Também não mexe no Traefik/`openclaw` já provisionados pela Hostinger
   `MONITOR_SUPABASE_URL` e `MONITOR_SUPABASE_KEY` no repositório.
 - Latência: cada chamada das edge functions ao serviço grava uma linha
   `{"evt":"perf","fn":"ai-service",...}` no log da function.
+
+## Modelo e teto de gasto (decisão de 05/12/2026)
+
+O Marco escolheu o Gemini pago com teto de R$ 10 a 20 por mês. Avaliação em
+https://claude.ai/artifact/KjnqRiwHR9PKx5aE35oRbP. No `.env` da VPS:
+
+```bash
+AI_MODEL=gemini-3.1-flash-lite      # padrão: mais barato
+AI_FALLBACK_MODEL=gemini-3.5-flash  # reserva, só em 429/503/5xx
+AI_MONTHLY_BUDGET_BRL=20            # passado isto, a IA fica indisponível até o mês virar
+AI_USD_BRL=6
+AI_BUDGET_FILE=/data/budget.json    # volume ai-data do compose
+```
+
+Para ver quanto já foi gasto no mês:
+`docker compose exec ai cat /data/budget.json`. No Google Cloud, crie também
+um alerta de orçamento de R$ 15. Ele só avisa e não corta nada; quem corta é o
+teto do serviço.
