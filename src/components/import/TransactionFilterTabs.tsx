@@ -11,6 +11,7 @@ import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { ClassifiedTransaction } from "@/hooks/useImportTransactions";
 import type { TransactionClassification } from "@/lib/bankPatterns";
+import { movementKind } from "@/lib/importSelection";
 
 interface TransactionFilterTabsProps {
   transactions: ClassifiedTransaction[];
@@ -30,10 +31,9 @@ export function TransactionFilterTabs({
   // Group transactions by classification
   const grouped = useMemo(() => {
     const expenses = transactions.filter(t => t.classification === 'expense' && !t.isDuplicate);
-    // Entradas: renda e aportes, gravados à parte dos gastos.
-    const entries = transactions.filter(t =>
-      (t.classification === 'income' || t.classification === 'investment') && !t.isDuplicate
-    );
+    // Entradas: renda, rendimento, aporte, resgate e estorno, gravados à
+    // parte dos gastos.
+    const entries = transactions.filter(t => movementKind(t) !== null && !t.isDuplicate);
     // O que não entra: pagamento de fatura, repasse, saldo.
     const notImported = transactions.filter(t =>
       ['government', 'ignore', 'card_payment'].includes(t.classification || '') && !t.isDuplicate
@@ -90,7 +90,10 @@ export function TransactionFilterTabs({
     switch (classification) {
       case 'card_payment': return <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />;
       case 'income': return <Banknote className="h-4 w-4 text-info" />;
-      case 'investment': return <TrendingUp className="h-4 w-4 text-chart-4" />;
+      case 'investment':
+      case 'redemption':
+      case 'yield': return <TrendingUp className="h-4 w-4 text-chart-4" />;
+      case 'refund': return <Banknote className="h-4 w-4 text-info" />;
       case 'government': return <Building2 className="h-4 w-4 text-muted-foreground" />;
       case 'transfer': return <ArrowRightLeft className="h-4 w-4 text-warning" />;
       default: return null;
@@ -101,7 +104,10 @@ export function TransactionFilterTabs({
     switch (classification) {
       case 'income': return 'Renda';
       case 'card_payment': return 'Pagamento de fatura';
-      case 'investment': return 'Investimento';
+      case 'investment': return 'Aporte';
+      case 'redemption': return 'Resgate';
+      case 'yield': return 'Rendimento';
+      case 'refund': return 'Estorno';
       case 'government': return 'Governo';
       case 'transfer': return 'Transferência';
       case 'ignore': return 'Ignorado';
