@@ -16,6 +16,7 @@ const read = (p: string) => readFileSync(resolve(root, p), "utf8");
 const hooks: Array<[string, string[]]> = [
   ["app-main", ["src/components/AppLayout.tsx"]],
   ["app-bottom-nav", ["src/components/BottomNav.tsx"]],
+  ["app-topbar", ["src/components/AppLayout.tsx"]],
   ["command-root", ["src/components/ui/command.tsx"]],
   ["chat-bubble-assistant", ["src/components/chat/MessageBubble.tsx"]],
   ["chat-page", ["src/pages/ChatAssistant.tsx"]],
