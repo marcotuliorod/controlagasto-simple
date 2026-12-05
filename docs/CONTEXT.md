@@ -110,3 +110,20 @@ especificidade artificial.
 **Alternativas consideradas:** manter a chave como seguro (descartada: o rollback agora
 é reverter a PR).
 
+
+### 2026-12-05 — Validação antes de receita; custo fixo só por gatilho
+**Decisão:** os próximos 90 dias miram validação (30 convidados, 20 ativados, 40% voltam
+a importar no ciclo seguinte), não receita. Plano pago de infraestrutura só entra quando
+um gatilho dispara: Supabase Pro no início do beta com pessoas de fora, Vercel Pro na
+véspera da primeira cobrança. Faturamento do Gemini entra já, com teto mensal.
+**Por quê:** produção tinha 2 contas e 0 ativas em 30 dias. O custo de IA por pessoa
+ativa fica perto de R$ 1,90/mês; o que pesa é o custo fixo (US$ 45/mês) que aparece no dia
+em que se cobra. Gemini no plano gratuito permite ao Google usar o conteúdo enviado, o que
+não cabe num app de finanças pessoais. Supabase Free pausa projeto com pouca atividade em 7 dias.
+**Plano aprovado pelo Marco:** https://claude.ai/artifact/JsHefVzAyais7UauZ7yxhn
+
+### 2026-12-05 — Medição própria, sem rastreador de terceiro
+**Decisão:** métricas de produto e negócio saem de `get_business_metrics()` (só agregados,
+só administrador) sobre as tabelas existentes; `product_events` só para o que elas não
+mostram, sem conteúdo financeiro. Nada de Google Analytics ou similar (issue #52).
+**Por quê:** app de finanças pessoais; a promessa do `docs/LGPD-IA.md` é minimizar o que sai.
