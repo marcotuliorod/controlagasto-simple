@@ -243,17 +243,17 @@ export default function ExpensesVirtualized() {
                           <span className="text-2xl" role="img" aria-label={expense.categories?.name || "Categoria"}>
                             {expense.categories?.icon || "💰"}
                           </span>
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <p className="truncate font-semibold">
                               {expense.merchant || "Sem descrição"}
                             </p>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="truncate text-sm text-muted-foreground">
                               {expense.categories?.name} •{" "}
                               {formatDateBR(expense.date)}
                               {expense.payment_method && ` • ${formatPaymentMethod(expense.payment_method)}`}
                             </p>
                             {expense.notes && (
-                              <p className="text-sm text-muted-foreground mt-1">
+                              <p className="mt-1 truncate text-sm text-muted-foreground">
                                 {expense.notes}
                               </p>
                             )}
@@ -261,11 +261,11 @@ export default function ExpensesVirtualized() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
-                        <p className="whitespace-nowrap text-xl font-bold tabular-nums text-primary">
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <p className="whitespace-nowrap text-[17px] font-semibold tabular-nums text-primary">
                           {formatBRL(Number(expense.amount))}
                         </p>
-                        <div className="flex gap-2">
+                        <div className="flex gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
