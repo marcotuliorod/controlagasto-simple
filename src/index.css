@@ -7,129 +7,132 @@ All colors MUST be HSL.
 */
 
 @layer base {
-  /* Tokens do visual "vidro" (direção A2-P): branco puro no claro, preto puro
-     no escuro. Contraste dos pares verificado em src/lib/glassContrast.test.ts,
-     que lê estes dois blocos — ao mudar um valor, o teste diz se ainda passa de
-     4,5:1. Referência completa em docs/design-system.md. */
+  /* Tokens do visual iOS (redução de escopo, 12/2026). Paleta e escala do
+     design system em https://claude.ai/artifact/6XoM9RHFPQSYLY9cQkJRDv e em
+     docs/design-system.md. Fundo agrupado cinza-claro com superfícies brancas
+     no claro; preto com superfícies grafite no escuro. Contraste dos pares
+     verificado em src/lib/glassContrast.test.ts, que lê estes dois blocos. */
   :root {
-    --background: 0 0% 100%;
-    --foreground: 201 36% 9%;
+    --background: 240 24% 96%;
+    --foreground: 0 0% 0%;
 
     --card: 0 0% 100%;
-    --card-foreground: 201 36% 9%;
+    --card-foreground: 0 0% 0%;
     --popover: 0 0% 100%;
-    --popover-foreground: 201 36% 9%;
+    --popover-foreground: 0 0% 0%;
 
-    --primary: 202 52% 38%;
+    --primary: 210 100% 40%;
     --primary-foreground: 0 0% 100%;
-    --primary-hover: 202 52% 32%;
+    --primary-hover: 210 100% 34%;
 
-    --secondary: 195 17% 95%;
-    --secondary-foreground: 201 36% 9%;
-    --secondary-hover: 195 17% 90%;
+    --secondary: 240 11% 92%;
+    --secondary-foreground: 0 0% 0%;
+    --secondary-hover: 240 8% 87%;
 
-    --muted: 195 17% 95%;
-    --muted-foreground: 198 14% 35%;
+    --muted: 240 11% 92%;
+    --muted-foreground: 240 2% 39%;
 
-    --accent: 200 43% 93%;
-    --accent-foreground: 201 58% 29%;
+    --accent: 211 79% 94%;
+    --accent-foreground: 210 100% 36%;
 
-    --destructive: 0 41% 46%;
+    --destructive: 13 90% 40%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 133 33% 36%;
-    --warning: 34 80% 35%;
-    --info: 202 52% 38%;
+    --success: 139 62% 31%;
+    --warning: 27 100% 33%;
+    --info: 210 100% 40%;
 
-    --border: 202 17% 91%;
-    --input: 200 14% 82%;
-    --ring: 202 52% 38%;
+    --border: 240 6% 90%;
+    --input: 240 5% 83%;
+    --ring: 210 100% 40%;
 
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 201 36% 9%;
-    --sidebar-accent: 200 43% 93%;
-    --sidebar-accent-foreground: 201 58% 29%;
-    --sidebar-border: 202 17% 91%;
-    --sidebar-ring: 202 52% 38%;
+    --sidebar-background: 240 24% 96%;
+    --sidebar-foreground: 0 0% 0%;
+    --sidebar-accent: 211 79% 94%;
+    --sidebar-accent-foreground: 210 100% 36%;
+    --sidebar-border: 240 6% 90%;
+    --sidebar-ring: 210 100% 40%;
 
-    --radius: 0.875rem;
-    --radius-card: 1.25rem;
-    --control-h: 3rem;
+    /* Raios: 10 controles, 22 listas e cartões, cápsula nos botões. */
+    --radius: 0.625rem;
+    --radius-card: 1.375rem;
+    --control-h: 3.125rem;
     --control-h-sm: 2.75rem;
-    --control-h-lg: 3rem;
-    --font-sans: 'DM Sans Variable', system-ui, -apple-system, sans-serif;
+    --control-h-lg: 3.125rem;
+    /* Fonte do sistema: SF Pro no iOS e no macOS, a nativa nos demais. */
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-    /* Vidro: cores completas (não triplas HSL), só usadas nas classes .glass*. */
-    --glass: rgb(15 30 40 / 0.035);
-    --glass-strong: rgb(250 252 253 / 0.78);
-    --glass-soft: rgb(47 111 147 / 0.08);
-    --glass-border: rgb(15 30 40 / 0.1);
-    --glass-shadow: rgb(15 30 40 / 0.07);
-    --glass-edge: rgb(255 255 255 / 0.9);
+    /* Material translúcido: só na navegação (barra de abas, barras fixas). */
+    --glass: rgb(255 255 255 / 0.72);
+    --glass-strong: rgb(255 255 255 / 0.82);
+    --glass-soft: rgb(0 102 204 / 0.08);
+    --glass-border: rgb(60 60 67 / 0.12);
+    --glass-shadow: rgb(0 0 0 / 0.08);
+    --glass-edge: rgb(255 255 255 / 0.6);
 
-    /* Séries de gráfico (Reports, FinancialHealth, bg-chart-*). */
-    --chart-1: 201 43% 55%;
-    --chart-2: 136 19% 58%;
-    --chart-3: 38 50% 57%;
-    --chart-4: 273 24% 64%;
-    --chart-5: 0 41% 69%;
-    --chart-6: 200 15% 62%;
+    /* Séries de gráfico. */
+    --chart-1: 220 67% 54%;
+    --chart-2: 30 74% 52%;
+    --chart-3: 173 58% 39%;
+    --chart-4: 266 59% 60%;
+    --chart-5: 335 64% 56%;
+    --chart-6: 200 65% 54%;
   }
 
   .dark {
     --background: 0 0% 0%;
-    --foreground: 200 18% 97%;
+    --foreground: 0 0% 100%;
 
-    --card: 210 11% 7%;
-    --card-foreground: 200 18% 97%;
-    --popover: 210 11% 7%;
-    --popover-foreground: 200 18% 97%;
+    --card: 240 3% 11%;
+    --card-foreground: 0 0% 100%;
+    --popover: 240 3% 11%;
+    --popover-foreground: 0 0% 100%;
 
-    --primary: 201 48% 65%;
-    --primary-foreground: 200 47% 9%;
-    --primary-hover: 201 48% 72%;
+    --primary: 211 100% 65%;
+    --primary-foreground: 208 100% 12%;
+    --primary-hover: 211 100% 72%;
 
-    --secondary: 204 9% 11%;
-    --secondary-foreground: 200 18% 97%;
-    --secondary-hover: 204 9% 16%;
+    --secondary: 240 2% 18%;
+    --secondary-foreground: 0 0% 100%;
+    --secondary-hover: 240 2% 24%;
 
-    --muted: 204 9% 11%;
-    --muted-foreground: 199 12% 69%;
+    --muted: 240 2% 18%;
+    --muted-foreground: 240 3% 69%;
 
-    --accent: 202 41% 12%;
-    --accent-foreground: 200 55% 78%;
+    --accent: 211 63% 19%;
+    --accent-foreground: 211 100% 80%;
 
-    --destructive: 0 59% 75%;
-    --destructive-foreground: 200 47% 9%;
+    --destructive: 17 100% 74%;
+    --destructive-foreground: 17 53% 12%;
 
-    --success: 134 35% 65%;
-    --warning: 38 75% 65%;
-    --info: 201 48% 65%;
+    --success: 138 56% 59%;
+    --warning: 36 100% 63%;
+    --info: 211 100% 65%;
 
-    --border: 210 7% 16%;
-    --input: 204 9% 24%;
-    --ring: 201 48% 65%;
+    --border: 240 2% 22%;
+    --input: 240 2% 29%;
+    --ring: 211 100% 65%;
 
-    --sidebar-background: 210 11% 7%;
-    --sidebar-foreground: 200 18% 97%;
-    --sidebar-accent: 202 41% 12%;
-    --sidebar-accent-foreground: 200 55% 78%;
-    --sidebar-border: 210 7% 16%;
-    --sidebar-ring: 201 48% 65%;
+    --sidebar-background: 0 0% 0%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-accent: 211 63% 19%;
+    --sidebar-accent-foreground: 211 100% 80%;
+    --sidebar-border: 240 2% 22%;
+    --sidebar-ring: 211 100% 65%;
 
-    --glass: rgb(255 255 255 / 0.07);
-    --glass-strong: rgb(28 31 33 / 0.72);
-    --glass-soft: rgb(125 179 209 / 0.14);
-    --glass-border: rgb(255 255 255 / 0.14);
+    --glass: rgb(28 28 30 / 0.72);
+    --glass-strong: rgb(44 44 46 / 0.82);
+    --glass-soft: rgb(77 163 255 / 0.14);
+    --glass-border: rgb(255 255 255 / 0.1);
     --glass-shadow: rgb(0 0 0 / 0.5);
-    --glass-edge: rgb(255 255 255 / 0.16);
+    --glass-edge: rgb(255 255 255 / 0.08);
 
-    --chart-1: 202 43% 61%;
-    --chart-2: 135 27% 65%;
-    --chart-3: 38 58% 65%;
-    --chart-4: 273 30% 71%;
-    --chart-5: 0 47% 75%;
-    --chart-6: 201 17% 67%;
+    --chart-1: 220 80% 66%;
+    --chart-2: 30 85% 62%;
+    --chart-3: 173 55% 52%;
+    --chart-4: 266 70% 72%;
+    --chart-5: 335 75% 68%;
+    --chart-6: 200 75% 64%;
   }
 }
 
@@ -283,21 +286,27 @@ All colors MUST be HSL.
    teste src/lib/visualHooks.test.ts garante que cada gancho usado nos
    componentes tem regra aqui. */
 
-/* Barra inferior flutuante (só existe no mobile: md:hidden). */
+/* Barra de abas flutuante (só existe no mobile: md:hidden). Cápsula a 16px
+   das bordas, acima da área segura do aparelho. */
 :root .app-bottom-nav {
-  left: 0.875rem;
-  right: 0.875rem;
-  bottom: calc(0.875rem + env(safe-area-inset-bottom));
-  border-width: 1px;
-  border-radius: 1.75rem;
-  padding-bottom: 0;
+  left: 1rem;
+  right: 1rem;
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  border-width: 0.5px;
+  border-radius: 2rem;
   overflow: hidden;
 }
 
 /* Sem isso o fim da página ficaria escondido atrás da barra flutuante
    (64px de barra + 14px de margem + área segura do aparelho). */
 @media (max-width: 767px) {
-  :root .app-main { padding-bottom: calc(6.25rem + env(safe-area-inset-bottom)); }
+  :root .app-main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+}
+
+/* Cabeçalho do celular: translúcido, abaixo da barra de status (o PWA usa
+   viewport-fit=cover e status bar translúcida). */
+:root .app-topbar {
+  padding-top: env(safe-area-inset-top);
 }
 
 /* Chat: a altura fixa (100vh - 4rem) ignora o cabeçalho do mobile e deixava o

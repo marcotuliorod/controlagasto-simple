@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import BottomNav from "./BottomNav";
 
 describe("BottomNav", () => {
-  it("mantém os 5 destinos, com nome acessível e rota (contrato dos E2E e da navegação)", () => {
+  it("tem os 4 destinos do produto, com nome acessível e rota", () => {
     render(
       <MemoryRouter initialEntries={["/dashboard"]}>
         <BottomNav />
@@ -16,25 +16,22 @@ describe("BottomNav", () => {
 
     expect(links).toEqual([
       ["Início", "/dashboard"],
+      ["Importar", "/import-transactions"],
       ["Despesas", "/expenses"],
-      ["Chat", "/chat"],
-      ["Saúde", "/financial-health"],
-      ["Perfil", "/account/profile"],
+      ["Educadora", "/chat"],
     ]);
   });
 
-  it("marca a página atual e carrega os ganchos do visual vidro", () => {
+  it("marca a aba atual e carrega o gancho da cápsula flutuante", () => {
     render(
       <MemoryRouter initialEntries={["/chat"]}>
         <BottomNav />
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("link", { name: "Chat" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("link", { name: "Educadora" }).getAttribute("aria-current")).toBe("page");
     const nav = screen.getByRole("navigation", { name: "Navegação principal" });
     expect(nav.classList.contains("app-bottom-nav")).toBe(true);
     expect(nav.classList.contains("glass-strong")).toBe(true);
-    // Sem a chave, o visual de hoje: colada embaixo, largura toda.
-    expect(nav.classList.contains("bottom-0")).toBe(true);
   });
 });

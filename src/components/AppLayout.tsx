@@ -24,11 +24,11 @@ export default function AppLayout({ children }: AppLayoutProps) {
         {/* Main Content - Semantic HTML with ID for skip link */}
         <main id="main-content" className="app-main flex-1 pb-16 md:pb-0 overflow-x-hidden" role="main">
           {/* Mobile trigger */}
-          <header className="glass-strong md:hidden sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-card/95 backdrop-blur px-4">
-            <SidebarTrigger aria-label="Abrir menu de navegação" />
+          <header className="app-topbar glass-strong md:hidden sticky top-0 z-30 flex min-h-[3.25rem] items-center gap-3 border-b px-3">
+            <SidebarTrigger className="h-11 w-11" aria-label="Abrir menu de navegação" />
             {/* Não é <h1>: cada página já tem o seu, e dois h1 por tela
                 confundem a navegação por títulos do leitor de tela. */}
-            <span className="text-sm font-semibold">Entenda seus Gastos</span>
+            <span className="text-[17px] font-semibold">Entenda seus Gastos</span>
           </header>
 
           {/* Page content */}
