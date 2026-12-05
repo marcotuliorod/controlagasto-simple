@@ -115,39 +115,41 @@ export default function Dashboard() {
       <LargeTitle title="Raio-X" subtitle={subtitle} action={settingsLink} />
 
       {summary && (
-        <section className="mx-4 mt-1 flex flex-wrap items-center gap-2" aria-label="Ciclo e conta">
-          <div className="flex min-w-0 items-center rounded-[10px] bg-muted p-0.5">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-11 w-11 shrink-0"
-              aria-label="Ciclo anterior"
-              onClick={() => neighbors && update("ciclo", neighbors.previous)}
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </Button>
-            <span className="min-w-[6.5rem] px-1 text-center text-sm font-medium" aria-live="polite">
-              {cycleLabel(summary, today)}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-11 w-11 shrink-0"
-              aria-label="Próximo ciclo"
-              disabled={!neighbors?.next}
-              onClick={() => neighbors?.next && update("ciclo", neighbors.next)}
-            >
-              <ChevronRight className="h-5 w-5" aria-hidden="true" />
-            </Button>
+        <section className="mx-4 mt-1 flex flex-col gap-2" aria-label="Ciclo e conta">
+          <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center justify-between rounded-[10px] bg-muted p-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-11 w-11 shrink-0"
+                aria-label="Ciclo anterior"
+                onClick={() => neighbors && update("ciclo", neighbors.previous)}
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </Button>
+              <span className="min-w-0 flex-1 truncate px-1 text-center text-sm font-medium" aria-live="polite">
+                {cycleLabel(summary, today)}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-11 w-11 shrink-0"
+                aria-label="Próximo ciclo"
+                disabled={!neighbors?.next}
+                onClick={() => neighbors?.next && update("ciclo", neighbors.next)}
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            </div>
+            {neighbors?.next && (
+              <Button variant="ghost" className="h-11 shrink-0 px-2 text-primary" onClick={() => update("ciclo", today)}>
+                Ciclo atual
+              </Button>
+            )}
           </div>
-          {neighbors?.next && (
-            <Button variant="ghost" className="h-11 px-2 text-primary" onClick={() => update("ciclo", today)}>
-              Ciclo atual
-            </Button>
-          )}
           {activeAccounts.length > 1 && (
             <Select value={accountId ?? "all"} onValueChange={(v) => update("conta", v === "all" ? null : v)}>
-              <SelectTrigger aria-label="Conta" className="h-11 min-w-0 flex-1 rounded-[10px] border-0 bg-muted focus:ring-0 focus:ring-offset-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
+              <SelectTrigger aria-label="Conta" className="h-11 w-full rounded-[10px] border-0 bg-muted focus:ring-0 focus:ring-offset-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
