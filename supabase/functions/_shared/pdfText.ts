@@ -109,8 +109,12 @@ function itemsToLines(items: TextItem[]): string[] {
     .filter(Boolean);
 }
 
-export async function extractPdfText(pdfBase64: string): Promise<PdfTextResult> {
-  const pdf = await getDocumentProxy(base64ToBytes(pdfBase64));
+export async function extractPdfText(input: Uint8Array | string): Promise<PdfTextResult> {
+  // Bytes crus (upload em multipart) ou base64 (testes e chamada legada).
+  // Cópia: o pdf.js pode transferir o buffer para o worker e esvaziá-lo, e o
+  // chamador ainda precisa dos bytes se cair para a IA.
+  const data = typeof input === "string" ? base64ToBytes(input) : new Uint8Array(input);
+  const pdf = await getDocumentProxy(data);
   const totalPages: number = pdf.numPages;
   const lines: string[] = [];
 

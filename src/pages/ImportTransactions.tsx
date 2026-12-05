@@ -12,8 +12,9 @@ import { BankDetectionBadge } from "@/components/import/BankDetectionBadge";
 import { ImportSummary } from "@/components/import/ImportSummary";
 import { useImportTransactions, ClassifiedTransaction, ColumnMapping } from "@/hooks/useImportTransactions";
 import { useAccounts } from "@/hooks/useAccounts";
-import { ArrowLeft, FileSpreadsheet, Loader2 } from "lucide-react";
-import { selectedByDefault } from "@/lib/importSelection";
+import { FileSpreadsheet, Loader2 } from "lucide-react";
+import { LargeTitle } from "@/components/ios";
+import { isCardBill, markRefunds, selectedByDefault } from "@/lib/importSelection";
 
 const LAST_IMPORT_ACCOUNT_KEY = 'import-last-account-id';
 /** Valor do seletor para "criar/usar a conta do banco detectado no arquivo". */
@@ -43,6 +44,15 @@ export default function ImportTransactions() {
   const [fileHash, setFileHash] = useState<string>('');
   const [detectedBank, setDetectedBank] = useState<DetectedBankInfo | null>(null);
   const [showTransferReview, setShowTransferReview] = useState(false);
+  const [cardBill, setCardBill] = useState(false);
+
+  /** Prévia pronta: estornos da fatura casados e seleção padrão aplicada. */
+  const preparePreview = (file: File, rows: ClassifiedTransaction[]) => {
+    const accountType = accounts.find((a) => a.id === accountId)?.type;
+    const bill = isCardBill(file.name, rows, accountType);
+    setCardBill(bill);
+    return markRefunds(rows, bill).map((t) => ({ ...t, selected: selectedByDefault(t) }));
+  };
 
   /*
    * Conta de destino padrão: a última usada aqui; sem ela, a conta do banco
@@ -73,7 +83,7 @@ export default function ImportTransactions() {
         setAutoMapping(result.autoMapping || {});
         setStep('mapping');
       } else {
-        setTransactions(result.transactions.map(t => ({ ...t, selected: selectedByDefault(t) })));
+        setTransactions(preparePreview(file, result.transactions));
         setCategories(result.categories || []);
         setFileHash(result.fileHash || '');
         setDetectedBank(result.detectedBank || null);
@@ -98,7 +108,7 @@ export default function ImportTransactions() {
         mapping,
       });
 
-      setTransactions(result.transactions.map(t => ({ ...t, selected: selectedByDefault(t) })));
+      setTransactions(preparePreview(selectedFile!, result.transactions));
       setCategories(result.categories || []);
       setFileHash(result.fileHash || '');
       setDetectedBank(result.detectedBank || null);
@@ -133,7 +143,8 @@ export default function ImportTransactions() {
       detectedBank,
       fileHash,
       fileName: selectedFile.name,
-      fileType: getFileType(selectedFile) || 'csv'
+      fileType: getFileType(selectedFile) || 'csv',
+      cardBill,
     });
 
     setTimeout(() => {
@@ -154,15 +165,7 @@ export default function ImportTransactions() {
 
   return (
     <div className="container max-w-4xl py-6 space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Voltar">
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <div>
-          <h1 className="text-2xl font-bold">Importar Transações</h1>
-          <p className="text-muted-foreground">Importe extratos bancários ou faturas de cartão</p>
-        </div>
-      </div>
+      <LargeTitle className="px-1" title="Importar" subtitle="Extrato do banco ou fatura do cartão" />
 
       {step === 'upload' && (
         <Card>
@@ -232,10 +235,10 @@ export default function ImportTransactions() {
 
       {step === 'preview' && (
         <Card>
-          <CardHeader>
-            <CardTitle>Revisar Transações</CardTitle>
+          <CardHeader className="text-center">
+            <CardTitle>Revisar transações</CardTitle>
             <CardDescription>
-              Verifique os dados e faça ajustes antes de importar
+              Confira o que entra como gasto e como entrada antes de importar
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -250,11 +253,12 @@ export default function ImportTransactions() {
               onOpenTransferReview={() => setShowTransferReview(true)}
             />
 
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={handleReset}>Cancelar</Button>
-              <Button onClick={() => setStep('summary')}>
+            {/* Em coluna: lado a lado, "Cancelar" saía da tela em 360 pt. */}
+            <div className="flex flex-col gap-2">
+              <Button className="w-full" onClick={() => setStep('summary')}>
                 Continuar para Resumo
               </Button>
+              <Button variant="ghost" className="w-full" onClick={handleReset}>Cancelar</Button>
             </div>
           </CardContent>
         </Card>

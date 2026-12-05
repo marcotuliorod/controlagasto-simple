@@ -31,6 +31,10 @@ export interface ClassifiedTransaction extends ParsedTransaction {
   classification?: TransactionClassification;
   originalDescription?: string;
   documentNumber?: string;
+  /** Crédito da fatura que não é pagamento: estorno (ver `markRefunds`). */
+  refund?: boolean;
+  /** Estorno casado com uma compra do mesmo arquivo: linha da outra ponta. */
+  refundPair?: number;
 }
 
 export interface ImportResult {
@@ -64,20 +68,6 @@ export interface ColumnMapping {
   balance?: number;
 }
 
-async function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      // Remove data URL prefix
-      const base64 = result.split(',')[1];
-      resolve(base64);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 function getFileType(file: File): 'csv' | 'ofx' | 'pdf' | null {
   const extension = file.name.split('.').pop()?.toLowerCase();
   if (extension === 'csv') return 'csv';
@@ -94,8 +84,8 @@ function getFileType(file: File): 'csv' | 'ofx' | 'pdf' | null {
 /**
  * Limite de tamanho por tipo, em MB.
  *
- * O PDF tem limite menor porque trafega em base64 no corpo da requisição, o que
- * infla o payload em cerca de um terço.
+ * O PDF tem limite menor porque, quando é escaneado, segue em base64 para a
+ * IA. A function confere o mesmo teto (`MAX_BYTES` em process-import-file).
  *
  * Exportado para a zona de upload anunciar exatamente o número que o hook
  * cobra: ela dizia 10MB para tudo, e o PDF entre 5MB e 10MB só era recusado
@@ -122,10 +112,9 @@ export const MAX_FILE_SIZE_MB_BY_EXTENSION: Record<string, number> = {
 async function resolveAccountFromBank(
   userId: string,
   bank: ImportResult['detectedBank'],
-  fileName: string,
+  isCard: boolean,
 ): Promise<string> {
   const name = bank?.displayName || 'Conta importada';
-  const isCard = /fatura|cart[aã]o|card/i.test(fileName);
   const type = isCard ? 'credit_card' : 'checking';
   const fullName = isCard ? `${name} (cartão)` : name;
 
@@ -151,13 +140,13 @@ export function useImportTransactions() {
   const queryClient = useQueryClient();
 
   const processFile = useMutation({
-    mutationFn: async ({ 
-      file, 
-      mapping, 
-      accountId 
-    }: { 
-      file: File; 
-      mapping?: ColumnMapping; 
+    mutationFn: async ({
+      file,
+      mapping,
+    }: {
+      file: File;
+      mapping?: ColumnMapping;
+      /** A conta só importa na gravação; a leitura do arquivo não usa. */
       accountId?: string;
     }): Promise<ImportResult> => {
       const fileType = getFileType(file);
@@ -172,15 +161,15 @@ export function useImportTransactions() {
           : `Arquivo muito grande. O limite é ${maxSizeMB}MB.`);
       }
 
-      const fileContent = await fileToBase64(file);
+      // Arquivo cru em multipart: base64 dentro de JSON inflava o upload em
+      // um terço (plano de arquitetura, P9).
+      const form = new FormData();
+      form.append('file', file);
+      form.append('fileType', fileType);
+      if (mapping) form.append('mapping', JSON.stringify(mapping));
 
       const { data, error } = await supabase.functions.invoke('process-import-file', {
-        body: { 
-          fileContent, 
-          fileType, 
-          mapping,
-          accountId 
-        }
+        body: form,
       });
 
       if (error) {
@@ -211,7 +200,8 @@ export function useImportTransactions() {
       detectedBank,
       fileHash,
       fileName,
-      fileType
+      fileType,
+      cardBill = false,
     }: {
       transactions: ClassifiedTransaction[];
       /** Vazio: a conta sai do banco detectado no arquivo. */
@@ -220,6 +210,8 @@ export function useImportTransactions() {
       fileHash: string;
       fileName: string;
       fileType: string;
+      /** Fatura de cartão: a conta criada pelo banco vira cartão de crédito. */
+      cardBill?: boolean;
     }) => {
       const { data: { user } } = await getSessionUser();
       if (!user) throw new Error('User not authenticated');
@@ -229,7 +221,7 @@ export function useImportTransactions() {
         throw new Error('Nenhuma transação selecionada para importar');
       }
 
-      const targetAccountId = accountId || await resolveAccountFromBank(user.id, detectedBank, fileName);
+      const targetAccountId = accountId || await resolveAccountFromBank(user.id, detectedBank, cardBill);
 
       const { data: session, error: sessionError } = await supabase
         .from('import_sessions')

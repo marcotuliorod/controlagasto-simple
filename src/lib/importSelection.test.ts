@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { importLabel, merchantKey, movementKind, selectedByDefault, splitSelected } from "./importSelection";
+import {
+  importLabel,
+  isCardBill,
+  markRefunds,
+  merchantKey,
+  movementKind,
+  selectedByDefault,
+  splitSelected,
+} from "./importSelection";
 import type { ClassifiedTransaction } from "@/hooks/useImportTransactions";
 
 const tx = (over: Partial<ClassifiedTransaction>): ClassifiedTransaction => ({
@@ -51,5 +59,29 @@ describe("importSelection", () => {
 
   it("merchantKey normaliza igual à function", () => {
     expect(merchantKey("  Padaria   Pão ")).toBe("padaria pão");
+  });
+
+  it("reconhece fatura pelo nome, pela conta ou pelo pagamento como crédito", () => {
+    expect(isCardBill("fatura-nov.csv", [])).toBe(true);
+    expect(isCardBill("extrato.csv", [], "credit_card")).toBe(true);
+    expect(isCardBill("Nubank_2026-12.pdf", [tx({ classification: "card_payment", type: "credit" })])).toBe(true);
+    expect(isCardBill("extrato.csv", [tx({ classification: "card_payment", type: "debit" })])).toBe(false);
+  });
+
+  it("na fatura, estorno casado anula a compra e estorno avulso abate o gasto", () => {
+    const rows = [
+      tx({ originalRow: 1, merchant: "Loja Azul", amount: 80, classification: "expense" }),
+      tx({ originalRow: 2, merchant: "Loja Azul", amount: 80, type: "credit", classification: "income" }),
+      tx({ originalRow: 3, merchant: "Cinema", amount: 30, type: "credit", classification: "income" }),
+    ];
+    const out = markRefunds(rows, true);
+    expect(out[0].refundPair).toBe(2);
+    expect(out[1]).toMatchObject({ refund: true, refundPair: 1 });
+    expect(out[2]).toMatchObject({ refund: true });
+    expect(out[2].refundPair).toBeUndefined();
+    expect(out.map(selectedByDefault)).toEqual([false, false, true]);
+    expect(movementKind(out[2])).toBe("refund");
+    // Fora da fatura, crédito continua renda.
+    expect(markRefunds(rows, false)[1].refund).toBeUndefined();
   });
 });

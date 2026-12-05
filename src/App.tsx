@@ -19,18 +19,15 @@ const Index = lazy(() => import("./pages/Index"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
-const Reports = lazy(() => import("./pages/Reports"));
 const ExpensesVirtualized = lazy(() => import("./pages/ExpensesVirtualized"));
 const EditExpense = lazy(() => import("./pages/EditExpense"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const AccountProfile = lazy(() => import("./pages/AccountProfile"));
-const FinancialHealth = lazy(() => import("./pages/FinancialHealth"));
 const ChatAssistant = lazy(() => import("./pages/ChatAssistant"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Accounts = lazy(() => import("./pages/Accounts"));
-const AccountDashboard = lazy(() => import("./pages/AccountDashboard"));
 const ImportTransactions = lazy(() => import("./pages/ImportTransactions"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
@@ -98,11 +95,9 @@ const App = () => {
               <Route path="/add-expense" element={<Navigate to="/import-transactions" replace />} />
               <Route path="/expenses" element={<AppLayout><ExpensesVirtualized /></AppLayout>} />
               <Route path="/expenses/:id/edit" element={<AppLayout><EditExpense /></AppLayout>} />
-              <Route path="/reports" element={<AppLayout><Reports /></AppLayout>} />
-              <Route path="/financial-health" element={<AppLayout><FinancialHealth /></AppLayout>} />
               <Route path="/chat" element={<AppLayout><ChatAssistant /></AppLayout>} />
               <Route path="/accounts" element={<AppLayout><Accounts /></AppLayout>} />
-              <Route path="/accounts/:accountId" element={<AppLayout><AccountDashboard /></AppLayout>} />
+              <Route path="/accounts/:accountId" element={<Navigate to="/accounts" replace />} />
               <Route path="/settings" element={<AppLayout><Settings /></AppLayout>} />
               <Route path="/import-transactions" element={<AppLayout><ImportTransactions /></AppLayout>} />
               <Route path="/account/profile" element={<AppLayout><AccountProfile /></AppLayout>} />

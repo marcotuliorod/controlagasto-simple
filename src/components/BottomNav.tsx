@@ -7,9 +7,9 @@ import { BarChart3, FileUp, List, MessageCircle } from "lucide-react";
  * os do produto enxuto (plano de redução de escopo, 12/2026).
  */
 export const TAB_ITEMS = [
-  { path: "/dashboard", icon: BarChart3, label: "Início" },
+  { path: "/dashboard", icon: BarChart3, label: "Raio-X" },
   { path: "/import-transactions", icon: FileUp, label: "Importar" },
-  { path: "/expenses", icon: List, label: "Despesas" },
+  { path: "/expenses", icon: List, label: "Gastos" },
   { path: "/chat", icon: MessageCircle, label: "Educadora" },
 ] as const;
 

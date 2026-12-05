@@ -5,6 +5,7 @@ import '@testing-library/jest-dom/vitest';
 import Settings from './Settings';
 import { PWAInstallProvider } from '@/providers/PWAInstallProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 
 // Mock hooks and dependencies
 vi.mock('@/hooks/useProfile', () => ({
@@ -43,7 +44,9 @@ const queryClient = new QueryClient({
 const renderWithProviders = (ui: React.ReactElement) => {
   return render(
     <QueryClientProvider client={queryClient}>
-      <PWAInstallProvider>{ui}</PWAInstallProvider>
+      <MemoryRouter>
+        <PWAInstallProvider>{ui}</PWAInstallProvider>
+      </MemoryRouter>
     </QueryClientProvider>
   );
 };
@@ -106,7 +109,7 @@ describe('Settings - PWA Installation', () => {
 
     renderWithProviders(<Settings />);
 
-    expect(screen.getByText('✓ App já está instalado')).toBeTruthy();
+    expect(screen.getByText('App já está instalado')).toBeTruthy();
   });
 
   it('should show "Instalar Agora" button when canInstall is true', async () => {
@@ -124,7 +127,7 @@ describe('Settings - PWA Installation', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Instalar Agora')).toBeTruthy();
+      expect(screen.getByText('Instalar o app')).toBeTruthy();
     });
   });
 
@@ -142,10 +145,10 @@ describe('Settings - PWA Installation', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Instalar Agora')).toBeTruthy();
+      expect(screen.getByText('Instalar o app')).toBeTruthy();
     });
 
-    const installButton = screen.getByText('Instalar Agora');
+    const installButton = screen.getByText('Instalar o app');
     fireEvent.click(installButton);
 
     await waitFor(() => {

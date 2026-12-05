@@ -70,16 +70,10 @@ inspector_port = 8083
 # redução de escopo (12/2026), e com elas as exceções de verify_jwt = false.
 # -----------------------------------------------------------------------------
 
-[functions.export-data]
-verify_jwt = true
-
 [functions.delete-account]
 verify_jwt = true
 
 [functions.generate-insights]
-verify_jwt = true
-
-[functions.export-pdf]
 verify_jwt = true
 
 [functions.chat-assistant]

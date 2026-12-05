@@ -1,14 +1,12 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  Home,
+  BarChart3,
   Receipt,
-  TrendingUp,
   User,
   Settings,
   LogOut,
   Wallet,
-  Heart,
   MessageCircle,
   FileUp,
   LucideIcon,
@@ -35,18 +33,16 @@ interface MenuItem {
 }
 
 const mainItems: MenuItem[] = [
-  { title: "Dashboard", url: "/dashboard", icon: Home },
-  { title: "Importar Extrato", url: "/import-transactions", icon: FileUp },
-  { title: "Despesas", url: "/expenses", icon: Receipt },
+  { title: "Raio-X", url: "/dashboard", icon: BarChart3 },
+  { title: "Importar", url: "/import-transactions", icon: FileUp },
+  { title: "Gastos", url: "/expenses", icon: Receipt },
   { title: "Educadora", url: "/chat", icon: MessageCircle },
   { title: "Contas", url: "/accounts", icon: Wallet },
-  { title: "Relatórios", url: "/reports", icon: TrendingUp },
-  { title: "Saúde Financeira", url: "/financial-health", icon: Heart },
 ];
 
 const accountItems: MenuItem[] = [
   { title: "Perfil & Metas", url: "/account/profile", icon: User },
-  { title: "Configurações", url: "/settings", icon: Settings },
+  { title: "Ajustes", url: "/settings", icon: Settings },
 ];
 
 function MenuLink({ item, isCollapsed }: { item: MenuItem; isCollapsed: boolean }) {

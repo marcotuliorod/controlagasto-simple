@@ -15,7 +15,6 @@ import { useCurrentMonthGoal, useUpsertMonthlyGoal, useUpsertMultipleGoalsRPC } 
 import { profileFormSchema, emailChangeSchema, goalsFormSchema, type ProfileFormData, type EmailChangeData, type GoalsFormData } from "@/schemas/profileSchema";
 import { parseCurrencyBR, formatCurrencyBR, generateFutureMonths, getCurrentMonth } from "@/lib/currencyUtils";
 import AppFooter from "@/components/AppFooter";
-import CategoryGoalsManager from "@/components/CategoryGoalsManager";
 
 export default function AccountProfile() {
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
@@ -436,8 +435,6 @@ export default function AccountProfile() {
             </Card>
             </div>
 
-            {/* Category Goals Manager */}
-            <CategoryGoalsManager />
           </div>
         </div>
       </div>

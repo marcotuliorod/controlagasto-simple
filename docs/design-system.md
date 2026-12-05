@@ -44,9 +44,16 @@ crua** (`text-green-500`, `bg-red-50`…): `visualHooks.test.ts` barra.
   - `ListSection` + `ListRow` — lista agrupada (inset grouped). A linha com `to`
     vira link com seta; sem `to`, é estática. Separador de 0,5px entre linhas.
   - `SegmentedControl` — alterna visões do mesmo conteúdo (`role="tablist"`).
-  - `StatTile` — número pequeno com rótulo (Raio-X).
+  - `StatTile` — número pequeno com rótulo (Raio-X). Em grupo, dentro de
+    `.raio-x-stats` (grid `auto-fit minmax(min(100%, 9rem), 1fr)`): quebra em
+    uma coluna antes de um valor de cinco dígitos estourar o cartão.
+- Botão cheio no tema escuro: o texto é **escuro** (`--primary-foreground:
+  208 100% 12%`, 6,22:1 sobre `#4DA3FF`). O protótipo usa branco (2,63:1,
+  reprova); não "corrija" de volta ao copiar o protótipo.
+- Gráficos: barras em CSS (`div` com largura em %), sem biblioteca de
+  gráfico. O recharts saiu com os relatórios.
   - `CategoryDot` — ponto de cor; o nome da categoria sempre ao lado.
-- `BottomNav`: cápsula flutuante com 4 abas (Início, Importar, Despesas,
+- `BottomNav`: cápsula flutuante com 4 abas (Raio-X, Importar, Gastos,
   Educadora); aba ativa em `bg-accent text-primary`. Lista exportada em
   `TAB_ITEMS`.
 
@@ -67,8 +74,9 @@ mudar um token, rode `npx vitest run src/lib/glassContrast.test.ts`.
 `card-surface`. Cada um tem regra em `index.css` e o teste amarra os dois lados.
 
 ## Pendências conhecidas
-- Telas ainda no layout antigo de cartões: Raio-X, Despesas, Editar despesa e
-  Ajustes ganham `LargeTitle` + listas agrupadas nos PRs 3 a 5 do plano.
+- Telas ainda no layout antigo de cartões: a revisão da importação (tabelas),
+  Perfil, Contas e o chat. Raio-X, Gastos, Editar gasto e Ajustes já estão no
+  padrão (PR 3).
 - `Switch` 52×32 e ícones 192/512 / splash a reavaliar.
 - O manifest do PWA aceita uma cor só (`#F2F2F7`): no escuro há um flash claro
   na abertura do app instalado.

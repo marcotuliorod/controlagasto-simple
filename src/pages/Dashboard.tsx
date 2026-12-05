@@ -1,502 +1,210 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { FileUp, Settings as SettingsIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { getSessionUser } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { toast } from "sonner";
-import {
-  Wallet,
-  PieChart,
-  Receipt,
-  Target,
-  AlertTriangle,
-  Calendar,
-} from "lucide-react";
-import { useCurrentMonthCategoryGoals } from "@/hooks/useCategoryGoals";
-import { useBillingCycle } from "@/hooks/useBillingCycle";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CategoryDot, LargeTitle, ListRow, ListSection, StatTile } from "@/components/ios";
 import { InsightsCard } from "@/components/InsightsCard";
-import { FinancialHealthScore } from "@/components/FinancialHealthScore";
-import { DashboardSkeleton } from "@/components/DashboardSkeleton";
-import { EmptyState } from "@/components/EmptyState";
-import { getContextualGreeting, getContextualMessage } from "@/lib/greeting";
-import { AnimatedProgress } from "@/components/AnimatedProgress";
-import { ContextualInsight } from "@/components/ContextualInsight";
-import { useContextualInsight } from "@/hooks/useContextualInsight";
 import { formatBRL } from "@/lib/currencyUtils";
-import { formatDateBR } from "@/lib/formatters";
 import { formatDateRange } from "@/lib/dateRange";
+import {
+  type CycleSummary,
+  cardBillNotice,
+  categoryShares,
+  commitmentPercent,
+  isEmptyCycle,
+  normalizeCycleSummary,
+  showLeftOver,
+  spendingChange,
+} from "@/lib/cycleSummary";
 
-interface Expense {
-  id: string;
-  amount: number;
-  date: string;
-  merchant: string;
-  category: {
-    name: string;
-    icon: string;
-    color: string;
-  };
+/*
+ * Raio-X do ciclo (PR 3 da redução de escopo). Uma ida ao banco
+ * (`get_cycle_summary`); as regras do que aparece moram em
+ * `src/lib/cycleSummary.ts`. Barras em CSS: o recharts saiu do app.
+ */
+
+const CYCLE_SUMMARY_KEY = ["cycle_summary"] as const;
+
+function useCycleSummary() {
+  return useQuery({
+    queryKey: CYCLE_SUMMARY_KEY,
+    queryFn: async (): Promise<CycleSummary> => {
+      const { data, error } = await supabase.rpc("get_cycle_summary");
+      if (error) throw error;
+      return normalizeCycleSummary((data ?? {}) as Record<string, unknown>);
+    },
+  });
 }
 
-interface CategoryTotal {
-  name: string;
-  icon: string;
-  color: string;
-  total: number;
+const settingsLink = (
+  <Link
+    to="/settings"
+    aria-label="Ajustes"
+    className="mb-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-primary transition-colors active:bg-muted"
+  >
+    <SettingsIcon className="h-6 w-6" aria-hidden="true" />
+  </Link>
+);
+
+function RaioXSkeleton() {
+  return (
+    <div className="mx-4 mt-6 space-y-3" aria-busy="true" aria-label="Carregando o Raio-X">
+      <div className="raio-x-stats">
+        <Skeleton className="h-16 rounded-[18px]" />
+        <Skeleton className="h-16 rounded-[18px]" />
+      </div>
+      <Skeleton className="h-40 rounded-[var(--radius-card)]" />
+    </div>
+  );
 }
 
-interface Notification {
-  id: string;
-  type: string;
-  payload: Record<string, unknown>;
-  created_at: string;
-  read: boolean;
+function ChangeLine({ change }: { change: number | null }) {
+  if (change === null) return null;
+  if (change === 0) return <>O mesmo valor do ciclo anterior.</>;
+  return (
+    <>
+      {formatBRL(Math.abs(change))} {change > 0 ? "a mais" : "a menos"} que o ciclo anterior.
+    </>
+  );
 }
 
 export default function Dashboard() {
-  const navigate = useNavigate();
-  const { getCurrentCycle, hasCustomCycle } = useBillingCycle();
-  const [userName, setUserName] = useState("");
-  const [monthlyGoal, setMonthlyGoal] = useState(0);
-  const [totalSpent, setTotalSpent] = useState(0);
-  const [recentExpenses, setRecentExpenses] = useState<Expense[]>([]);
-  const [categoryTotals, setCategoryTotals] = useState<CategoryTotal[]>([]);
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: summary, isLoading, isError, refetch } = useCycleSummary();
 
-  // Fetch category goals
-  const { data: categoryGoals = [] } = useCurrentMonthCategoryGoals();
-
-  const checkAuth = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      navigate("/auth");
-    }
-  };
-
-  const loadData = useCallback(async () => {
-    try {
-      const { data: { user } } = await getSessionUser();
-      if (!user) return;
-
-      // Get current billing cycle - memoize to prevent recreating loadData
-      const billingCycle = getCurrentCycle();
-      const { start: cycleStart, end: cycleEnd, label: cycleLabel } = billingCycle;
-      
-      // 🚀 OTIMIZAÇÃO: Paralelizar queries independentes
-      const [
-        { data: profile },
-        { data: goal },
-        { data: allExpenses, error: expensesError },
-        { data: notifs }
-      ] = await Promise.all([
-        // Query 1: Perfil
-        supabase
-          .from("profiles")
-          .select("name, monthly_goal")
-          .eq("id", user.id)
-          .single(),
-        
-        // Query 2: Meta mensal (usando label do ciclo)
-        supabase
-          .from("monthly_goals")
-          .select("total_limit")
-          .eq("user_id", user.id)
-          .eq("month", cycleLabel)
-          .maybeSingle(),
-        
-        // Query 3: Despesas do ciclo (usando date range)
-        supabase
-          .from("expenses")
-          .select("id, amount, date, merchant, category_id, categories:categories!left(id, name, icon, color)")
-          .eq("user_id", user.id)
-          .gte("date", cycleStart)
-          .lt("date", cycleEnd)
-          .order("date", { ascending: false }),
-        
-        // Query 4: Notificações não lidas
-        supabase
-          .from("notifications")
-          .select("*")
-          .eq("user_id", user.id)
-          .eq("read", false)
-          .order("created_at", { ascending: false })
-          .limit(3)
-      ]);
-
-      if (expensesError) {
-        console.error("Erro ao buscar despesas:", expensesError);
-        throw expensesError;
-      }
-
-      // Processar resultados
-      if (profile) setUserName(profile.name);
-      /*
-       * A meta é gravada por mês (`monthly_goals.month`), mas quem tem ciclo
-       * personalizado passa parte do mês no ciclo ANTERIOR — e o onboarding só
-       * grava a meta do mês em que foi feito. Sem fallback o card mostrava
-       * "R$ 0,00" de meta e "Você ultrapassou sua meta" ao lado de "Ótimo
-       * começo!". O valor do perfil é o mesmo que o usuário informou.
-       */
-      setMonthlyGoal(Number(goal?.total_limit ?? profile?.monthly_goal ?? 0));
-
-      // Calcular total do mês
-      const totalSpent = (allExpenses || []).reduce((sum, exp) => sum + Number(exp.amount || 0), 0);
-      setTotalSpent(totalSpent);
-
-      // Separar as 5 mais recentes para exibição
-      const recentExpenses = (allExpenses || []).slice(0, 5);
-      const formattedExpenses = recentExpenses.map((exp) => ({
-        id: exp.id,
-        amount: Number(exp.amount || 0),
-        date: exp.date,
-        merchant: exp.merchant || "Sem estabelecimento",
-        category: {
-          name: exp.categories?.name || "Outros",
-          icon: exp.categories?.icon || "💰",
-          color: exp.categories?.color || "#10b981",
-        },
-      }));
-      setRecentExpenses(formattedExpenses);
-
-      // Agrupar por categoria (usando TODAS as despesas do mês, sem limites)
-      const categoryMap = new Map<string, CategoryTotal>();
-      
-      (allExpenses || []).forEach(exp => {
-        const cat = exp.categories || { name: "Outros", icon: "💰", color: "#10b981" };
-        const key = cat.name;
-        
-        if (!categoryMap.has(key)) {
-          categoryMap.set(key, { 
-            name: cat.name, 
-            icon: cat.icon, 
-            color: cat.color || "#10b981", 
-            total: 0 
-          });
-        }
-        
-        const current = categoryMap.get(key)!;
-        current.total += Number(exp.amount || 0);
-      });
-
-      const categoryData = Array.from(categoryMap.values())
-        .sort((a, b) => b.total - a.total)
-        .slice(0, 3);
-
-      setCategoryTotals(categoryData);
-      if (notifs) setNotifications(notifs);
-    } catch (error: unknown) {
-      toast.error("Erro ao carregar dados");
-      console.error(error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []); // Remove getCurrentCycle dependency to prevent memory leak
-
-  useEffect(() => {
-    checkAuth();
-    loadData();
-  }, [loadData]);
-
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    navigate("/auth");
-  };
-
-  const markNotificationAsRead = async (id: string) => {
-    try {
-      await supabase
-        .from("notifications")
-        .update({ read: true })
-        .eq("id", id);
-
-      setNotifications((prev) => prev.filter((n) => n.id !== id));
-    } catch (error) {
-      console.error("Erro ao marcar notificação como lida:", error);
-    }
-  };
-
-  const progressPercent = monthlyGoal > 0 ? (totalSpent / monthlyGoal) * 100 : 0;
-  const remaining = monthlyGoal - totalSpent;
-  
-  // Calculate days left in cycle
-  const daysLeft = useMemo(() => {
-    const { end } = getCurrentCycle();
-    const today = new Date();
-    const endDate = new Date(end);
-    const diffTime = endDate.getTime() - today.getTime();
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  }, [getCurrentCycle]);
-
-  // Get contextual insights
-  const allExpensesForInsights = useMemo(() => 
-    recentExpenses.map(e => ({
-      amount: e.amount,
-      category_id: undefined,
-      date: e.date,
-      merchant: e.merchant,
-    })),
-    [recentExpenses]
-  );
-  
-  const insights = useContextualInsight(allExpensesForInsights, monthlyGoal);
-
-  const progressColor = useMemo(() => {
-    if (progressPercent < 60) return "bg-primary";
-    if (progressPercent < 80) return "bg-warning";
-    if (progressPercent < 100) return "bg-warning";
-    return "bg-destructive";
-  }, [progressPercent]);
-
-  const progressMessage = useMemo(() => {
-    if (progressPercent < 60) return { text: "Você está no caminho certo!", icon: "✅" };
-    if (progressPercent < 80) return { text: "Atenção aos gastos", icon: "⚠️" };
-    if (progressPercent < 100) return { text: "Cuidado! Próximo do limite", icon: "🚨" };
-    return { text: "Meta ultrapassada!", icon: "❌" };
-  }, [progressPercent]);
-
-  if (isLoading) {
-    return <DashboardSkeleton />;
-  }
+  const subtitle = summary ? formatDateRange(summary.start_date, summary.end_date) : "Ciclo atual";
 
   return (
-    <div className="min-h-screen p-4 md:p-6">
-      <div className="max-w-6xl mx-auto space-y-6">
-        <header className="card-surface glass bg-card p-6 rounded-md border border-border/50">
-          {/* flex-wrap + min-w-0: no celular o anel de 120px empurrava o
-              cabeçalho para fora do card e aparecia cortado na borda. */}
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <Wallet className="w-8 h-8 shrink-0 text-primary" aria-hidden="true" />
-              <div className="min-w-0">
-                <h1 className="text-2xl font-medium">{getContextualGreeting(userName)}</h1>
-                <div className="flex items-center gap-2 mt-1">
-                  <Calendar className="w-4 h-4 text-muted-foreground" />
-                  <p className="text-muted-foreground text-sm">
-                    {(() => {
-                      const { start, end } = getCurrentCycle();
-                      return formatDateRange(start, end);
-                    })()}
-                  </p>
-                  {hasCustomCycle && (
-                    <Badge variant="outline" className="ml-1 text-xs">
-                      Ciclo Personalizado
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            </div>
-            <AnimatedProgress
-              value={Math.min(progressPercent, 100)}
-              size="md"
-              label={`Meta do ciclo: ${Math.round(progressPercent)}% usada`}
-            />
-          </div>
-        </header>
-        {notifications.length > 0 && (
-          <div className="space-y-3">
-            {notifications.map((notif) => (
-              <Card key={notif.id} className="p-4 border-l-4 border-l-warning bg-warning/5">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-3 flex-1">
-                    <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-medium text-sm">Alerta de Meta - 80%</p>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        Você atingiu {notif.payload.percentage}% da sua meta mensal 
-                        ({formatBRL(Number(notif.payload.spent))} de {formatBRL(Number(notif.payload.limit))})
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => markNotificationAsRead(notif.id)}
-                  >
-                    Fechar
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
+    <div className="mx-auto min-h-screen max-w-2xl pb-8">
+      <LargeTitle title="Raio-X" subtitle={subtitle} action={settingsLink} />
 
-        <Card className="p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <Target className="w-5 h-5 text-primary" />
-            <h2 className="text-xl font-medium">Meta do Mês</h2>
-          </div>
-          <div className="space-y-3">
-            <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Gasto atual</span>
-              <span className="font-semibold">
-                {formatBRL(totalSpent)} / {formatBRL(monthlyGoal)}
-              </span>
-            </div>
-            <div className="relative">
-              <Progress
-                value={Math.min(progressPercent, 100)}
-                className="h-4"
-                aria-label="Gasto do ciclo em relação à meta"
-              />
-              <div
-                className={`absolute top-0 left-0 h-4 rounded-full transition-all ${progressColor}`}
-                style={{ width: `${Math.min(progressPercent, 100)}%` }}
-              />
-            </div>
-            {monthlyGoal > 0 && (
-            <div className="flex items-center justify-between">
-              <p className="text-sm font-medium">
-                {progressMessage.icon} {getContextualMessage(progressPercent, daysLeft)}
-              </p>
-              <Badge variant={progressPercent >= 100 ? "destructive" : "default"}>
-                {progressPercent.toFixed(0)}%
-              </Badge>
-            </div>
-            )}
-            {monthlyGoal <= 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Você ainda não definiu uma meta para este ciclo.{" "}
-                <Link to="/account/profile" className="text-primary underline underline-offset-2">
-                  Definir meta
-                </Link>
-              </p>
-            ) : remaining >= 0 ? (
-              <p className="text-sm text-success">
-                Você ainda tem {formatBRL(remaining)} disponíveis
-              </p>
-            ) : (
-              <p className="text-sm text-destructive">
-                Você ultrapassou sua meta em {formatBRL(Math.abs(remaining))}
-              </p>
-            )}
-          </div>
-        </Card>
+      {isLoading && <RaioXSkeleton />}
 
-        <FinancialHealthScore />
+      {isError && (
+        <ListSection footer="Confira a conexão e tente de novo.">
+          <ListRow title="Não foi possível carregar o Raio-X" />
+          <ListRow title="Tentar de novo" tone="primary" onClick={() => refetch()} />
+        </ListSection>
+      )}
 
-        {/* Contextual Insights */}
-        {insights.length > 0 && (
-          <div className="space-y-3">
-            {insights.map((insight, index) => (
-              <ContextualInsight
-                key={index}
-                type={insight.type}
-                title={insight.title}
-                message={insight.message}
-                action={insight.action}
-                onAction={insight.action === "Importar extrato" ? () => navigate("/import-transactions") : undefined}
-              />
-            ))}
-          </div>
-        )}
+      {summary && isEmptyCycle(summary) && <EmptyCycle />}
 
-        <InsightsCard />
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {categoryTotals.length > 0 && (
-            <Card className="p-6">
-              <div className="flex items-center gap-2 mb-4">
-                <PieChart className="w-5 h-5 text-primary" />
-                <h2 className="text-xl font-medium">Top Categorias</h2>
-              </div>
-              <div className="space-y-3">
-                {categoryTotals.map((cat) => {
-                  const categoryGoal = categoryGoals.find(g => g.category?.name === cat.name);
-                  const hasGoal = !!categoryGoal;
-                  const percent = hasGoal ? (cat.total / categoryGoal.limit_amount) * 100 : 0;
-                  
-                  let statusColor = "bg-primary";
-                  if (hasGoal) {
-                    if (percent >= 100) statusColor = "bg-destructive";
-                    else if (percent >= 80) statusColor = "bg-warning";
-                    else if (percent >= 60) statusColor = "bg-warning";
-                  }
-
-                  return (
-                    <div key={cat.name} className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <span className="text-2xl">{cat.icon}</span>
-                          <span className="font-medium">{cat.name}</span>
-                        </div>
-                        <div className="text-right">
-                          <span className="font-semibold text-foreground">
-                            {formatBRL(cat.total)}
-                          </span>
-                          {hasGoal && (
-                            <p className="text-xs text-muted-foreground">
-                              / {formatBRL(categoryGoal.limit_amount)}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      {hasGoal && (
-                        <div className="space-y-1">
-                          <div className="relative h-2 bg-secondary rounded-full overflow-hidden">
-                            <div
-                              className={`h-full transition-all ${statusColor}`}
-                              style={{ width: `${Math.min(percent, 100)}%` }}
-                            />
-                          </div>
-                          <p className="text-xs text-muted-foreground text-right">
-                            {percent.toFixed(0)}% da meta
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          )}
-
-          <Card className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-primary" />
-                <h2 className="text-xl font-medium">Últimos Gastos</h2>
-              </div>
-            </div>
-
-            {recentExpenses.length === 0 ? (
-              <EmptyState
-                icon={Receipt}
-                title="Nenhuma despesa ainda"
-                description="Importe o extrato ou a fatura para acompanhar seus gastos"
-                actionLabel="Importar Extrato"
-                onAction={() => navigate("/import-transactions")}
-              />
-            ) : (
-              <div className="space-y-3">
-                {recentExpenses.map((expense) => (
-                  <div
-                    key={expense.id}
-                    className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-2xl">{expense.category.icon}</span>
-                      <div>
-                        <p className="font-medium">{expense.merchant}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {formatDateBR(expense.date)}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="font-semibold text-lg">
-                      {formatBRL(expense.amount)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        </div>
-
-      </div>
+      {summary && !isEmptyCycle(summary) && <CycleView summary={summary} />}
     </div>
+  );
+}
+
+function EmptyCycle() {
+  return (
+    <ListSection footer="CSV, OFX ou PDF do seu banco. O app separa gastos, entradas e o que fica de fora.">
+      <div className="flex flex-col items-start gap-3 px-4 py-4">
+        <p className="text-[17px] leading-[22px]">
+          Nada importado neste ciclo. Envie o extrato ou a fatura do cartão para ver para onde vai seu dinheiro.
+        </p>
+        <Button asChild>
+          <Link to="/import-transactions">
+            <FileUp className="mr-2 h-4 w-4" aria-hidden="true" />
+            Importar extrato
+          </Link>
+        </Button>
+      </div>
+    </ListSection>
+  );
+}
+
+function CycleView({ summary }: { summary: CycleSummary }) {
+  const change = spendingChange(summary);
+  const commitment = commitmentPercent(summary);
+  const notice = cardBillNotice(summary);
+  const shares = categoryShares(summary);
+
+  return (
+    <>
+      <section className="mx-4 mt-6" aria-label="Números do ciclo">
+        <div className="raio-x-stats">
+          <StatTile label="Gasto no ciclo" value={formatBRL(summary.total_spent)} />
+          {summary.income > 0 && <StatTile label="Entradas" value={formatBRL(summary.income)} />}
+          {showLeftOver(summary) && (
+            <StatTile
+              label={summary.left_over >= 0 ? "Sobrou" : "Faltou"}
+              value={formatBRL(Math.abs(summary.left_over))}
+              tone={summary.left_over >= 0 ? "positive" : "warning"}
+            />
+          )}
+          {summary.invested > 0 && <StatTile label="Guardado" value={formatBRL(summary.invested)} />}
+          {summary.installments_ahead > 0 && (
+            <StatTile label="Parcelas a vencer" value={formatBRL(summary.installments_ahead)} />
+          )}
+        </div>
+        <p className="mx-5 mt-2 text-[13px] leading-[18px] text-muted-foreground">
+          {summary.expense_count} {summary.expense_count === 1 ? "gasto" : "gastos"} no ciclo.{" "}
+          <ChangeLine change={change} />
+          {!showLeftOver(summary) && " Importe o extrato da conta para ver quanto entrou e quanto sobrou."}
+        </p>
+      </section>
+
+      {notice && (
+        <ListSection
+          footer={
+            notice === "missing"
+              ? "Sem a fatura, o gasto do ciclo aparece menor do que é."
+              : "Se você usa cartão de crédito, os gastos dele só entram pela fatura."
+          }
+        >
+          <ListRow
+            title={notice === "missing" ? "A fatura do cartão deste ciclo não foi importada" : "Importe a fatura do cartão"}
+            to="/import-transactions"
+            tone="primary"
+          />
+        </ListSection>
+      )}
+
+      {commitment !== null && (
+        <ListSection
+          header="Parcelas"
+          footer="Parcelas que já vão cair nos próximos 3 ciclos, comparadas com a sua renda média."
+        >
+          <ListRow
+            title="Renda comprometida com parcelas"
+            value={`${commitment}%`}
+          />
+          <ListRow title="Nos próximos 3 ciclos" value={formatBRL(summary.installments_next_3_cycles)} />
+        </ListSection>
+      )}
+
+      {shares.length > 0 && (
+        <ListSection header="Para onde foi">
+          {shares.map((c) => (
+            <div key={c.category_id ?? "sem-categoria"} className="flex flex-col gap-1.5 px-4 py-[11px]">
+              <div className="flex items-center gap-3 text-[17px] leading-[22px]">
+                <CategoryDot color={c.color ?? "#8e8e93"} />
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                <span className="whitespace-nowrap tabular-nums text-muted-foreground">{formatBRL(c.total)}</span>
+              </div>
+              <div
+                className="h-1.5 overflow-hidden rounded-full bg-muted"
+                role="img"
+                aria-label={`${c.name}: ${c.share}% do gasto`}
+              >
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${Math.max(c.share, 2)}%`, backgroundColor: c.color ?? "#8e8e93" }}
+                />
+              </div>
+            </div>
+          ))}
+        </ListSection>
+      )}
+
+      <ListSection header="Gastos">
+        <ListRow title="Ver os gastos do ciclo" to="/expenses" />
+        <ListRow title="Importar outro arquivo" to="/import-transactions" />
+      </ListSection>
+
+      <div className="mx-4 mt-6">
+        <InsightsCard />
+      </div>
+    </>
   );
 }

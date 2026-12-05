@@ -55,10 +55,11 @@ describe("visual vidro", () => {
     expect(grepSrc("bg-gradient-to-|gradient-primary|gradient-card")).toEqual([]);
   });
 
-  it("gráficos usam --chart-* e não hex fixo", () => {
-    for (const f of ["src/pages/Reports.tsx", "src/pages/FinancialHealth.tsx"]) {
-      expect(read(f)).not.toMatch(/(fill|stroke)="#[0-9a-fA-F]{3,8}"/);
-    }
+  it("gráficos em CSS, sem recharts; tokens --chart-* nos dois temas", () => {
+    // O Raio-X desenha as barras em CSS (plano de arquitetura, P8): o chunk
+    // do recharts pesava 106 KB gzip.
+    expect(read("package.json")).not.toMatch(/"recharts"/);
+    expect(grepSrc("from .recharts")).toEqual([]);
     for (let n = 1; n <= 6; n++) {
       // claro (:root) e escuro (.dark)
       expect(css.match(new RegExp(`--chart-${n}:`, "g"))?.length).toBe(2);

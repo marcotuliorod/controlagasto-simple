@@ -10,6 +10,25 @@ https://claude.ai/artifact/6XoM9RHFPQSYLY9cQkJRDv. Oito PRs em sequência:
 1 corte · 1B fundação visual · 2 dados do núcleo · 3 Raio-X · 4 educadora ·
 5 primeira experiência · 6 limpeza do banco · 7 cobertura de bancos.
 
+## PR 3 da redução de escopo: Raio-X (05/12/2026)
+- Migration `20261206030000_raio_x_resumo_do_ciclo.sql`: `get_cycle_summary`
+  ganha parcelas dos próximos 3 ciclos, renda média de 3 ciclos, sinais de
+  fatura ausente e desconta estorno também no ciclo anterior.
+- `/dashboard` vira o Raio-X (`src/lib/cycleSummary.ts` tem as regras do
+  parecer financeiro: sobra só com renda, comprometimento, aviso de fatura).
+  Barras em CSS; `recharts` e `xlsx` saíram do `package.json`.
+- Saem Relatórios, Saúde financeira, painel por conta, metas por categoria,
+  `export-data` e `export-pdf` (código e suítes E2E). Portabilidade LGPD fica
+  em Ajustes, em CSV gerado no navegador (`src/lib/dataExport.ts`).
+- Gastos, Editar gasto e Ajustes no padrão iOS; tocar na linha abre a edição,
+  excluir mora nela; "Usar esta categoria nas próximas" em Switch.
+- Importação: upload em multipart/form-data (P9 da arquitetura), revisão abre
+  em Revisar com pendência e diz o que fica de fora, estorno da fatura casado
+  com a compra (`markRefunds`), "Pagamento em DD MMM" da fatura Nubank vira
+  `card_payment`.
+- Produção: aplicar a migration, republicar `process-import-file` e apagar as
+  functions `export-data` e `export-pdf` (feito pela tarefa de segurança).
+
 ## PR 2 da redução de escopo: dados do núcleo (05/12/2026)
 - Migration `20261206020000_dados_do_nucleo.sql` (aditiva): `money_movements`,
   `merchant_rules`, parcelas em `expenses`, `account_id` e `diagnosis` em
