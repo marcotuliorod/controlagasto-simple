@@ -56,6 +56,31 @@ jobs:
           name: unit-test-results
           path: coverage/
 
+  # Orçamento de bundle (ADR 0006, docs/perf/README.md). Limites em
+  # scripts/bundle-budget.json; a tabela por tela sai no resumo do job.
+  bundle-budget:
+    name: Bundle Budget
+    runs-on: ubuntu-latest
+    needs: lint-and-typecheck
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Check bundle budget
+        run: npm run check:bundle
+
   # As edge functions rodam em Deno, então `supabase/**` está excluído do
   # Vitest (ver vite.config.ts) e os testes de `_shared/` usam `Deno.test`.
   # Sem este job eles existem e nunca rodam: os 20 testes do parser de extrato

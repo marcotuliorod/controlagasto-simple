@@ -1,0 +1,7 @@
+{
+  "_nota": "Teto atual = linha de base de 05/12/2026 + folga, só para não piorar. Meta (docs/perf/README.md): entrada 130, tela 220. Baixar junto com a issue #94.",
+  "entryKb": 160,
+  "routeKb": 310,
+  "layout": "src/components/AppLayout.tsx",
+  "publicPages": ["Index", "Auth", "Privacy", "Terms", "NotFound", "Onboarding"]
+}

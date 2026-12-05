@@ -1,0 +1,86 @@
+name: Monitor de produção
+
+# Chama o /health do serviço de IA e o health do Auth do Supabase a cada
+# 15 min (ADR 0003, docs/perf/README.md). Duas falhas seguidas abrem uma issue
+# P0 area:arquitetura; a volta ao normal comenta e fecha a mesma issue.
+#
+# Secrets do repositório (Settings → Secrets → Actions), definidos pelo Marco:
+#   MONITOR_AI_HEALTH_URL  ex.: https://<domínio do serviço>/health
+#   MONITOR_SUPABASE_URL   ex.: https://<ref>.supabase.co
+#   MONITOR_SUPABASE_KEY   publishable key (a mesma do frontend)
+# Sem eles, o job só avisa e sai verde.
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      AI_URL: ${{ secrets.MONITOR_AI_HEALTH_URL }}
+      SB_URL: ${{ secrets.MONITOR_SUPABASE_URL }}
+      SB_KEY: ${{ secrets.MONITOR_SUPABASE_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      TITLE: 'Monitor: produção fora do ar'
+    steps:
+      - name: Checar serviços
+        id: check
+        run: |
+          if [ -z "$AI_URL" ] || [ -z "$SB_URL" ] || [ -z "$SB_KEY" ]; then
+            echo "::warning::Secrets MONITOR_* não configurados; monitor desligado."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          probe() {
+            # 2 tentativas com 60 s de intervalo: uma falha isolada não abre issue.
+            for i in 1 2; do
+              code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$@" || echo 000)
+              [ "$code" = "200" ] && { echo 200; return; }
+              [ "$i" = 1 ] && sleep 60
+            done
+            echo "$code"
+          }
+          ai=$(probe "$AI_URL")
+          sb=$(probe -H "apikey: $SB_KEY" "${SB_URL%/}/auth/v1/health")
+          echo "ai=$ai sb=$sb"
+          echo "ai=$ai" >> "$GITHUB_OUTPUT"
+          echo "sb=$sb" >> "$GITHUB_OUTPUT"
+
+      - name: Abrir ou fechar issue
+        if: steps.check.outputs.skip != 'true'
+        env:
+          AI: ${{ steps.check.outputs.ai }}
+          SB: ${{ steps.check.outputs.sb }}
+        run: |
+          repo="$GITHUB_REPOSITORY"
+          open=$(gh issue list -R "$repo" --state open --label area:arquitetura --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          now=$(date -u +'%Y-%m-%d %H:%M UTC')
+          if [ "$AI" = "200" ] && [ "$SB" = "200" ]; then
+            if [ -n "$open" ]; then
+              gh issue comment "$open" -R "$repo" --body "Voltou ao normal em $now (IA $AI, Supabase $SB)."
+              gh issue close "$open" -R "$repo"
+            fi
+            exit 0
+          fi
+          body="Em $now: serviço de IA respondeu **$AI**, Auth do Supabase respondeu **$SB** (esperado 200, duas tentativas com 60 s de intervalo).
+
+          - IA fora: importação de PDF desconhecido e educadora param. Ver \`deploy/ai-service/README.md\` (redeploy pela VPS).
+          - Supabase fora ou 540: projeto pausado ou incidente. Ver status.supabase.com e o painel do projeto.
+
+          Run: $GITHUB_SERVER_URL/$repo/actions/runs/$GITHUB_RUN_ID"
+          if [ -z "$open" ]; then
+            gh issue create -R "$repo" --title "$TITLE" --label area:arquitetura --label P0 --body "$body"
+            # Run vermelho só na abertura: e-mail uma vez, não a cada 15 min.
+            exit 1
+          fi
+          echo "::warning::Ainda fora (issue #$open já aberta)."
