@@ -165,11 +165,11 @@ test.describe('Importação de extrato', () => {
      * no próprio documento: 4 créditos somando R$ 1.259,00 e 9 débitos somando
      * R$ 4.280,06. Não confundir esse checksum (extração/parsing corretos)
      * com classificação de UI: dos 9 débitos, 8 são "Transferência
-     * enviada/recebida pelo Pix" — `TransactionFilterTabs.tsx` classifica
-     * transferência à parte de despesa (`needsReview`, aba "Revisar"), com
-     * `selected: false` por padrão (`ImportTransactions.tsx`). Só o
-     * "Pagamento de boleto efetuado" (R$ 199,00) é despesa de verdade. Os 4
-     * créditos vão para "Entradas" (classification: income).
+     * enviada pelo Pix". Seis vão para "Revisar" (`needsReview`, com
+     * `selected: false` por padrão); os dois para casa de aposta (77POKER e
+     * PAY4FUN) são gasto direto. Com o "Pagamento de boleto efetuado"
+     * (R$ 199,00), são 3 gastos. Os 4 créditos vão para "Entradas": duas
+     * rendas e dois prêmios de aposta (classification: refund).
      */
     const token = tokenUnico();
     const pdfBuffer = buildNubankExtratoPdf(token);
@@ -195,17 +195,22 @@ test.describe('Importação de extrato', () => {
       timeout: 30000,
     });
 
-    await expect(page.getByRole('tab', { name: /Gastos/ })).toContainText('1');
+    // Gastos: o boleto (199,00) e os dois Pix para casa de aposta (77POKER
+    // 50,00 e PAY4FUN 35,00), que são gasto em "Apostas" e não transferência
+    // (parecer financeiro, E7). Entradas: duas rendas e os dois prêmios do
+    // 77POKER, que entram como estorno e abatem o gasto.
+    await expect(page.getByRole('tab', { name: /Gastos/ })).toContainText('3');
     await expect(page.getByRole('tab', { name: /Entradas/ })).toContainText('4');
-    await expect(page.getByRole('tab', { name: /Revisar/ })).toContainText('8');
+    await expect(page.getByRole('tab', { name: /Revisar/ })).toContainText('6');
     await expect(page.getByRole('tab', { name: /Duplicados/ })).toContainText('0');
 
     await page.getByRole('button', { name: 'Continuar para Resumo' }).click();
 
     await expect(page.getByRole('heading', { name: 'Resumo da Importação' })).toBeVisible();
-    // Só a despesa de verdade entra no total — as 8 transferências ficam de
-    // fora por padrão (`selected: false`), o usuário decidiria em "Revisar".
-    await expect(page.getByRole('paragraph').filter({ hasText: '199,00' })).toBeVisible();
+    // Só os gastos entram no total (199,00 + 50,00 + 35,00) — as 6
+    // transferências ficam de fora por padrão (`selected: false`), o usuário
+    // decidiria em "Revisar".
+    await expect(page.getByRole('paragraph').filter({ hasText: '284,00' })).toBeVisible();
   });
 
   test('recusa arquivo de formato não suportado', async ({ page }) => {
