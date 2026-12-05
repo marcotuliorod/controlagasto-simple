@@ -3,7 +3,31 @@
 Living snapshot of where the project stands. Update at the end of any session that ships a change — this is what the next session (human or agent) reads first to avoid re-discovering context.
 
 ## Current focus
-**05/12/2026 — revisão de coerência e coesão.** Regras de importação em fonte
+**05/12/2026 — redução de escopo (plano aprovado pelo Marco).** O produto vira
+importação de extrato/fatura + IA educadora, com redesign no padrão iOS. Plano:
+https://claude.ai/artifact/1fitzqoXyXRwpsjzFa8heg · design e protótipo:
+https://claude.ai/artifact/6XoM9RHFPQSYLY9cQkJRDv. Oito PRs em sequência:
+1 corte · 1B fundação visual · 2 dados do núcleo · 3 Raio-X · 4 educadora ·
+5 primeira experiência · 6 limpeza do banco · 7 cobertura de bancos.
+
+## PR 1 da redução de escopo: corte do entorno (05/12/2026)
+
+- Saíram as telas de educação, quiz, simulador, auditoria, exportações
+  agendadas, notificações e recorrentes; gamificação (modal, desbloqueio de
+  menu, confete); busca global; filtros salvos e etiquetas; dicas de primeira
+  visita; tempo real por WebSocket; tema por horário (padrão agora é o do
+  sistema, escolha em Configurações); push no app e no service worker.
+- Rotas antigas redirecionam para `/dashboard` (`src/routes/removedRoutes.ts`).
+- Saíram do repositório as functions `process-scheduled-exports`,
+  `process-recurring-expenses`, `notify-goal-threshold`,
+  `check-category-variations`, `send-push-notification` e
+  `get-vapid-public-key`. Migration `20261206010000_remove_jobs_de_cron.sql`
+  tira os 4 jobs de cron. Tabelas e funções SQL ficam até o PR de limpeza
+  (com backup antes).
+
+## Revisão de coerência e coesão (05/12/2026)
+
+Regras de importação em fonte
 única (`_shared/transactionClassification.ts`), formatadores únicos de valor e
 data (`formatBRL`, `formatDateBR` — corrige "R$ 1234.56" e gastos aparecendo
 um dia antes), ciclo de faturamento no painel da conta e no alerta de

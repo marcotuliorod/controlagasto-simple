@@ -110,13 +110,13 @@ npm run typecheck       # TypeScript type checking
 
 ## 📖 Documentation
 
-- [Sprint 7 Features](docs/sprint-7-features.md) - **NEW!** Latest advanced features
+- [Sprint 7 Features](docs/archive/sprint-7-features.md) - histórico
 - [Billing Cycle Feature](docs/billing-cycle.md)
 - [Testing Guide](docs/testing.md)
 - [Architecture](docs/architecture.md)
 - [PWA Setup](docs/pwa-setup.md)
-- [Push Notifications](docs/push-notifications.md)
-- [Realtime & WebSockets](docs/realtime-websockets.md)
+- [Push Notifications](docs/archive/push-notifications.md) - removido em 12/2026
+- [Realtime & WebSockets](docs/archive/realtime-websockets.md) - removido em 12/2026
 - [Release Notes](docs/release-notes.md)
 - [Finalization Plan](docs/archive/finalization-plan.md)
 

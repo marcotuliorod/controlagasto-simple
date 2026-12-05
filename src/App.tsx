@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Loader2 } from "lucide-react";
 import RequireOnboarding from "./routes/RequireOnboarding";
+import { REMOVED_ROUTES } from "./routes/removedRoutes";
 import InstallPWA from "./components/InstallPWA";
 import { PWAInstallProvider } from "./providers/PWAInstallProvider";
 import { ScreenReaderAnnouncer } from "./components/ScreenReaderAnnouncer";
@@ -23,17 +24,10 @@ const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const DeleteAccount = lazy(() => import("./pages/DeleteAccount"));
 const AccountProfile = lazy(() => import("./pages/AccountProfile"));
-const Education = lazy(() => import("./pages/Education"));
-const Quiz = lazy(() => import("./pages/Quiz"));
 const FinancialHealth = lazy(() => import("./pages/FinancialHealth"));
-const Simulator = lazy(() => import("./pages/Simulator"));
 const ChatAssistant = lazy(() => import("./pages/ChatAssistant"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Accounts = lazy(() => import("./pages/Accounts"));
-const AuditLogs = lazy(() => import("./pages/AuditLogs"));
-const ScheduledExports = lazy(() => import("./pages/ScheduledExports"));
-const NotificationSettings = lazy(() => import("./pages/NotificationSettings"));
-const RecurringExpenses = lazy(() => import("./pages/RecurringExpenses"));
 const AccountDashboard = lazy(() => import("./pages/AccountDashboard"));
 const ImportTransactions = lazy(() => import("./pages/ImportTransactions"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -56,7 +50,7 @@ const LoadingFallback = () => (
   </div>
 );
 
-// Aplica o tema automático por horário (ou o override salvo no perfil).
+// Aplica o tema salvo no perfil (sem escolha: o do sistema).
 // Componente próprio para poder usar hooks que dependem do ThemeProvider e
 // do QueryClientProvider, montados acima de App no retorno do JSX.
 const AutoThemeSync = () => {
@@ -97,22 +91,21 @@ const App = () => {
               <Route path="/expenses" element={<AppLayout><ExpensesVirtualized /></AppLayout>} />
               <Route path="/expenses/:id/edit" element={<AppLayout><EditExpense /></AppLayout>} />
               <Route path="/reports" element={<AppLayout><Reports /></AppLayout>} />
-              <Route path="/education" element={<AppLayout><Education /></AppLayout>} />
-              <Route path="/quiz" element={<AppLayout><Quiz /></AppLayout>} />
               <Route path="/financial-health" element={<AppLayout><FinancialHealth /></AppLayout>} />
-              <Route path="/simulator" element={<AppLayout><Simulator /></AppLayout>} />
               <Route path="/chat" element={<AppLayout><ChatAssistant /></AppLayout>} />
               <Route path="/accounts" element={<AppLayout><Accounts /></AppLayout>} />
               <Route path="/accounts/:accountId" element={<AppLayout><AccountDashboard /></AppLayout>} />
-              <Route path="/audit-logs" element={<AppLayout><AuditLogs /></AppLayout>} />
               <Route path="/settings" element={<AppLayout><Settings /></AppLayout>} />
-              <Route path="/scheduled-exports" element={<AppLayout><ScheduledExports /></AppLayout>} />
-              <Route path="/notification-settings" element={<AppLayout><NotificationSettings /></AppLayout>} />
-              <Route path="/recurring-expenses" element={<AppLayout><RecurringExpenses /></AppLayout>} />
               <Route path="/import-transactions" element={<AppLayout><ImportTransactions /></AppLayout>} />
               <Route path="/account/profile" element={<AppLayout><AccountProfile /></AppLayout>} />
               <Route path="/account/delete" element={<AppLayout><DeleteAccount /></AppLayout>} />
               
+              {/* Funcionalidades removidas na redução de escopo (12/2026): link
+                  salvo e PWA já instalado caem no início em vez do 404. */}
+              {REMOVED_ROUTES.map((path) => (
+                <Route key={path} path={path} element={<Navigate to="/dashboard" replace />} />
+              ))}
+
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>

@@ -66,9 +66,8 @@ inspector_port = 8083
 # -----------------------------------------------------------------------------
 # Edge Functions
 #
-# verify_jwt = false nas 4 disparadas por cron e na de chave VAPID: não há
-# usuário final para autenticar, então elas usam X-Cron-Secret / checagem
-# própria em vez do gate da plataforma.
+# Todas exigem o JWT do usuário. As functions de cron e de push saíram na
+# redução de escopo (12/2026), e com elas as exceções de verify_jwt = false.
 # -----------------------------------------------------------------------------
 
 [functions.export-data]
@@ -77,29 +76,11 @@ verify_jwt = true
 [functions.delete-account]
 verify_jwt = true
 
-[functions.notify-goal-threshold]
-verify_jwt = false
-
 [functions.generate-insights]
 verify_jwt = true
 
 [functions.export-pdf]
 verify_jwt = true
-
-[functions.check-category-variations]
-verify_jwt = false
-
-[functions.send-push-notification]
-verify_jwt = true
-
-[functions.get-vapid-public-key]
-verify_jwt = false
-
-[functions.process-scheduled-exports]
-verify_jwt = false
-
-[functions.process-recurring-expenses]
-verify_jwt = false
 
 [functions.chat-assistant]
 verify_jwt = true

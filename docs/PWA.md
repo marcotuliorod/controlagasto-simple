@@ -387,5 +387,5 @@ module.exports = {
 ## 🔗 Links Relacionados
 
 - [Funcionalidades](./FEATURES.md)
-- [Notificações Push](./push-notifications.md)
+- [Notificações Push](./archive/push-notifications.md)
 - [Segurança](./SECURITY.md)

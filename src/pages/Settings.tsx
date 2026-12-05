@@ -1,36 +1,44 @@
-import { useState, useEffect } from "react";
-import { Bell, Download, Send, Share, Check } from "lucide-react";
+import { Download, Share, Check, SunMoon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTheme } from "next-themes";
+import { useProfile } from "@/hooks/useProfile";
 import { usePWAInstall } from "@/providers/PWAInstallProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import PushOnboarding from "@/components/PushOnboarding";
+
+type ThemeValue = "system" | "light" | "dark";
+const THEME_OPTIONS: { value: ThemeValue; label: string }[] = [
+  { value: "system", label: "Sistema" },
+  { value: "light", label: "Claro" },
+  { value: "dark", label: "Escuro" },
+];
 
 export default function Settings() {
-  const { isSupported, isSubscribed, subscribe, unsubscribe, sendTestNotification } = usePushNotifications();
+  const { data: profile } = useProfile();
+  const queryClient = useQueryClient();
+  const { setTheme } = useTheme();
+  const currentTheme: ThemeValue = (profile?.theme_preference as ThemeValue) || "system";
+
+  const saveTheme = useMutation({
+    mutationFn: async (value: ThemeValue) => {
+      if (!profile) throw new Error("Perfil não carregado");
+      const { error } = await supabase
+        .from("profiles")
+        .update({ theme_preference: value === "system" ? null : value })
+        .eq("id", profile.id);
+      if (error) throw error;
+    },
+    onSuccess: (_data, value) => {
+      setTheme(value);
+      queryClient.invalidateQueries({ queryKey: ["profile"] });
+    },
+    onError: () => toast.error("Não foi possível salvar o tema"),
+  });
+
+  const handleThemeChange = (value: ThemeValue) => saveTheme.mutate(value);
   const { canInstall, isIOS, isStandalone, requestInstall, diagnostics } = usePWAInstall();
-  const [isSendingTest, setIsSendingTest] = useState(false);
-  const [swStatus, setSwStatus] = useState<'checking' | 'active' | 'error'>('checking');
-
-  useEffect(() => {
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.ready
-        .then(() => setSwStatus('active'))
-        .catch(() => setSwStatus('error'));
-    }
-  }, []);
-
-  const handleToggleNotifications = async () => {
-    if (isSubscribed) {
-      await unsubscribe();
-    } else {
-      await subscribe();
-    }
-  };
-
   const handleInstallPrompt = async () => {
     const outcome = await requestInstall();
     
@@ -43,27 +51,8 @@ export default function Settings() {
     }
   };
 
-  const handleSendTestNotification = async () => {
-    setIsSendingTest(true);
-    await sendTestNotification();
-    setIsSendingTest(false);
-  };
-
-  const handleActivateNotifications = async () => {
-    await subscribe();
-  };
-
-  const handleDismissOnboarding = () => {
-    toast.info("Você pode ativar as notificações mais tarde nas configurações");
-  };
-
   return (
     <div className="container max-w-4xl py-6 space-y-6">
-      <PushOnboarding 
-        onActivate={handleActivateNotifications}
-        onDismiss={handleDismissOnboarding}
-      />
-      
       <div>
         <h1 className="text-3xl font-medium">Configurações</h1>
         <p className="text-muted-foreground mt-2">
@@ -74,79 +63,30 @@ export default function Settings() {
       <Card variant="glass">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <Bell className="h-5 w-5 text-primary" />
+            <div className="p-2 rounded-lg bg-primary/10">
+              <SunMoon className="h-5 w-5 text-primary" />
+            </div>
             <div>
-              <CardTitle>Notificações Push</CardTitle>
-              <CardDescription>
-                Receba alertas quando ultrapassar suas metas
-              </CardDescription>
+              <CardTitle>Aparência</CardTitle>
+              <CardDescription>Por padrão o app segue o tema do seu aparelho</CardDescription>
             </div>
           </div>
         </CardHeader>
         <CardContent>
-          {!isSupported ? (
-            <p className="text-sm text-muted-foreground">
-              Push notifications não são suportadas neste navegador
-            </p>
-          ) : (
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <p className="text-sm font-medium">
-                  {isSubscribed ? 'Notificações ativadas' : 'Notificações desativadas'}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {isSubscribed 
-                    ? 'Você receberá alertas sobre suas metas' 
-                    : 'Ative para receber alertas importantes'}
-                </p>
-              </div>
-              <Switch
-                checked={isSubscribed}
-                onCheckedChange={handleToggleNotifications}
-              />
-            </div>
-          )}
-          
-          {isSubscribed && (
-            <div className="space-y-4">
-              <div className="pt-4 mt-4 border-t">
-                <div className="space-y-2 mb-4">
-                  <p className="text-xs font-semibold text-muted-foreground">Você receberá notificações sobre:</p>
-                  <ul className="text-xs text-muted-foreground space-y-1">
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3 w-3 text-success" />
-                      <span>Alerta ao atingir 80% da meta mensal</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3 w-3 text-success" />
-                      <span>Alerta ao atingir 100% da meta</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <Check className="h-3 w-3 text-success" />
-                      <span>Parabéns quando economizar 20%+ do orçamento</span>
-                    </li>
-                  </ul>
-                </div>
-                <Button
-                  onClick={handleSendTestNotification}
-                  disabled={isSendingTest}
-                  variant="outline"
-                  className="w-full"
-                >
-                  <Send className="mr-2 h-4 w-4" />
-                  {isSendingTest ? "Enviando..." : "Enviar Notificação de Teste"}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {import.meta.env.DEV && (
-            <div className="pt-2 mt-2 border-t">
-              <p className="text-xs text-muted-foreground">
-                Service Worker: <span className={swStatus === 'active' ? 'text-success' : swStatus === 'error' ? 'text-destructive' : ''}>{swStatus}</span>
-              </p>
-            </div>
-          )}
+          <div role="radiogroup" aria-label="Tema" className="grid grid-cols-3 gap-2">
+            {THEME_OPTIONS.map((option) => (
+              <Button
+                key={option.value}
+                role="radio"
+                aria-checked={currentTheme === option.value}
+                variant={currentTheme === option.value ? "default" : "outline"}
+                onClick={() => handleThemeChange(option.value)}
+                disabled={saveTheme.isPending}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </div>
         </CardContent>
       </Card>
 

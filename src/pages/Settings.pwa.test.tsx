@@ -7,13 +7,12 @@ import { PWAInstallProvider } from '@/providers/PWAInstallProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // Mock hooks and dependencies
-vi.mock('@/hooks/usePushNotifications', () => ({
-  usePushNotifications: () => ({
-    isSupported: true,
-    isSubscribed: false,
-    subscribe: vi.fn(),
-    unsubscribe: vi.fn(),
-  }),
+vi.mock('@/hooks/useProfile', () => ({
+  useProfile: () => ({ data: { id: '123', theme_preference: null } }),
+}));
+
+vi.mock('next-themes', () => ({
+  useTheme: () => ({ setTheme: vi.fn() }),
 }));
 
 vi.mock('@/integrations/supabase/client', () => ({
