@@ -144,10 +144,9 @@ test.describe('Importação de extrato', () => {
     await expect(page.getByText(new RegExp(mercado, 'i')).first()).toBeVisible({
       timeout: 15000,
     });
-    // Ponto decimal, não vírgula: esta tela é a única que formata valor com
-    // `toFixed(2)` em vez de `formatCurrencyBR()`. Está errado para pt-BR, mas
-    // é o que o app mostra hoje — o teste registra o comportamento real.
-    await expect(page.getByText('R$ 123.45').first()).toBeVisible();
+    // Vírgula decimal: a lista passou a usar `formatBRL()` (antes `toFixed(2)`
+    // mostrava "R$ 123.45", formato americano).
+    await expect(page.getByText('R$ 123,45').first()).toBeVisible();
   });
 
   test('importa um PDF (extrato Nubank lido por regra, sem IA)', async ({ page }) => {
