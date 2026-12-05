@@ -16,6 +16,28 @@ Desacoplamento da plataforma Lovable (objetivo 1.1), fases 0-6 concluídas no br
 
 Antes disso, `.planning/ROADMAP.md` Fases 1-4 (onboarding etc.) já estavam completas.
 
+## Isolamento das funções RPC (05/12/2026)
+
+O Security Advisor listava 15 funções `SECURITY DEFINER` executáveis por
+`anon`. Três recebiam `p_user_id` sem conferir quem chamava
+(`sum_expenses_in_month`, `calculate_financial_health_score`,
+`get_billing_period`): com a chave pública e o UUID de um usuário dava para
+ler total do mês, componentes do score e dia de ciclo de outra conta, sem
+login. Migration `20261205200000_rpc_isolamento_usuario.sql`: guarda única
+`assert_self_or_service(p_user_id)` (passa SQL direto/cron, `service_role` e o
+próprio dono), `REVOKE EXECUTE` de `PUBLIC`/`anon` em todas e de
+`authenticated` nas de trigger, de cron e em `sum_expenses_in_month` (só o
+servidor usa). `e2e/rpc-isolation.spec.ts` trava a regressão.
+
+**Regra daqui em diante:** função nova com `SECURITY DEFINER` usa `auth.uid()`
+por dentro (como `get_unlock_progress`) ou chama a guarda, e a migration que a
+cria já traz o `REVOKE ... FROM PUBLIC, anon` — o `ALTER DEFAULT PRIVILEGES` de
+`20260816140000` concede EXECUTE a `anon` em toda rotina nova.
+
+Junto: a versão `20260918020000` (aplicada em setembro pela API de consulta)
+foi registrada em `supabase_migrations.schema_migrations` de produção, para um
+`db push` futuro não tentar reaplicá-la.
+
 ## Auditoria de UX/UI e usabilidade E2E (05/12/2026)
 
 Relatório completo em `docs/ux-audit/RELATORIO.md` (26 achados, com prints).
