@@ -1185,10 +1185,9 @@ export type Database = {
           start_date: string
         }[]
       }
-      get_cycle_summary: {
-        Args: { p_reference_date?: string }
-        Returns: Json
-      }
+      get_cycle_summary:
+        | { Args: { p_reference_date?: string }; Returns: Json }
+        | { Args: { p_account_id: string; p_reference_date: string }; Returns: Json }
       get_unlock_progress: { Args: never; Returns: Json }
       invoke_edge_function: { Args: { function_name: string }; Returns: number }
       sum_expenses_in_month: {
