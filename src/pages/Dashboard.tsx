@@ -1,10 +1,9 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, FileUp, Settings as SettingsIcon } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, FileUp, Settings as SettingsIcon } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAccounts } from "@/hooks/useAccounts";
 import { CategoryDot, LargeTitle, ListRow, ListSection, StatTile } from "@/components/ios";
 import { InsightsCard } from "@/components/InsightsCard";
@@ -150,19 +149,27 @@ export default function Dashboard() {
             )}
           </div>
           {activeAccounts.length > 1 && (
-            <Select value={accountId ?? "all"} onValueChange={(v) => update("conta", v === "all" ? null : v)}>
-              <SelectTrigger aria-label="Conta" className="h-11 w-full rounded-[10px] border-0 bg-muted focus:ring-0 focus:ring-offset-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas as contas</SelectItem>
+            // <select> nativo: no iPhone abre a roda do sistema, e o Select do
+            // Radix custava 5 KB gz nesta rota (orçamento de 220 KB, ADR 0006).
+            <div className="relative">
+              <select
+                aria-label="Conta"
+                value={accountId ?? "all"}
+                onChange={(e) => update("conta", e.target.value === "all" ? null : e.target.value)}
+                className="h-11 w-full appearance-none truncate rounded-[10px] border-0 bg-muted pl-3 pr-9 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <option value="all">Todas as contas</option>
                 {activeAccounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
+                  <option key={a.id} value={a.id}>
                     {a.icon} {a.name}
-                  </SelectItem>
+                  </option>
                 ))}
-              </SelectContent>
-            </Select>
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50"
+                aria-hidden="true"
+              />
+            </div>
           )}
         </section>
       )}
