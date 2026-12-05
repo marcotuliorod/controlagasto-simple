@@ -1,18 +1,13 @@
 import React, { Suspense, lazy, useEffect } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "next-themes";
 import { Loader2 } from "lucide-react";
-import RequireOnboarding from "./routes/RequireOnboarding";
 import { REMOVED_ROUTES } from "./routes/removedRoutes";
 import InstallPWA from "./components/InstallPWA";
 import { PWAInstallProvider } from "./providers/PWAInstallProvider";
 import { ScreenReaderAnnouncer } from "./components/ScreenReaderAnnouncer";
-import { useAutoTheme } from "./hooks/useAutoTheme";
-import { supabase } from "@/integrations/supabase/client";
-import { clearPrivateDataOnSignOut } from "@/lib/privateDataCleanup";
 
 // Lazy load pages for code splitting
 const Index = lazy(() => import("./pages/Index"));
@@ -30,6 +25,9 @@ const Settings = lazy(() => import("./pages/Settings"));
 const Accounts = lazy(() => import("./pages/Accounts"));
 const ImportTransactions = lazy(() => import("./pages/ImportTransactions"));
 const NotFound = lazy(() => import("./pages/NotFound"));
+
+// Guarda do onboarding: fala com o Supabase, então fica fora do JS inicial.
+const RequireOnboarding = lazy(() => import("./routes/RequireOnboarding"));
 
 // Layout wrapper
 const AppLayout = lazy(() => import("./components/AppLayout"));
@@ -49,31 +47,36 @@ const LoadingFallback = () => (
   </div>
 );
 
-// Aplica o tema salvo no perfil (sem escolha: o do sistema).
-// Componente próprio para poder usar hooks que dependem do ThemeProvider e
-// do QueryClientProvider, montados acima de App no retorno do JSX.
-const AutoThemeSync = () => {
-  useAutoTheme();
-  return null;
-};
-
 const App = () => {
   // Ao sair, nada da conta anterior pode ficar na memória nem no aparelho.
+  // O cliente Supabase vem por import dinâmico para não pesar no JS inicial
+  // (ver docs/perf/README.md); é o mesmo módulo que as telas logadas usam,
+  // então o listener já está ativo quando alguém consegue clicar em Sair.
   useEffect(() => {
-    const { data } = clearPrivateDataOnSignOut(supabase.auth, queryClient);
-    return () => data.subscription.unsubscribe();
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+    Promise.all([
+      import("@/integrations/supabase/client"),
+      import("@/lib/privateDataCleanup"),
+    ]).then(([{ supabase }, { clearPrivateDataOnSignOut }]) => {
+      if (cancelled) return;
+      const { data } = clearPrivateDataOnSignOut(supabase.auth, queryClient);
+      unsubscribe = () => data.subscription.unsubscribe();
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-        <TooltipProvider>
           <PWAInstallProvider>
             <BrowserRouter>
               <Sonner />
               <InstallPWA />
               <ScreenReaderAnnouncer />
-              <AutoThemeSync />
               <Suspense fallback={<LoadingFallback />}>
               <Routes>
               {/* Public routes */}
@@ -115,7 +118,6 @@ const App = () => {
           </Suspense>
         </BrowserRouter>
       </PWAInstallProvider>
-    </TooltipProvider>
   </ThemeProvider>
 </QueryClientProvider>
   );
