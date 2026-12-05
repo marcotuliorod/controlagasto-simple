@@ -295,6 +295,7 @@ Ver `services/ai/README.md` e `docs/LGPD-IA.md`.
 6. Scheduled exports (`scheduled-exports.spec.ts`)
 7. Recurring expenses (`recurring-expenses.spec.ts`)
 8. Importação de extrato (`import-transactions.spec.ts`) — a única entrada de gasto
+9. Isolamento das funções RPC (`rpc-isolation.spec.ts`)
 
 Fora da lista: `auth.setup.ts` não é suíte, é o projeto `setup` do
 `playwright.config.ts` — cria a conta e grava o `storageState` que todas as
@@ -460,6 +461,10 @@ Configured in `tsconfig.json` and `vite.config.ts`.
 - All tables have RLS policies enabled
 - Policies check `auth.uid() = user_id`
 - Never disable RLS in production
+- RLS não cobre função `SECURITY DEFINER`. Toda função assim usa `auth.uid()`
+  por dentro ou chama `assert_self_or_service(p_user_id)`, e a migration que a
+  cria traz `REVOKE EXECUTE ... FROM PUBLIC, anon` (o default do projeto
+  concede a `anon`). `e2e/rpc-isolation.spec.ts` cobre as existentes
 - Test with different users to verify isolation
 
 **Sensitive Data:**
