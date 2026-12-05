@@ -314,7 +314,10 @@ continua sem rede de proteção E2E.
     `TransferReviewDialog`) → `expenses`, com `installment_number/total`
     quando a descrição traz a parcela.
   - `income` e `investment` → `money_movements` (aba "Entradas"): é daí que
-    o app sabe quanto entrou e quanto sobrou.
+    o app sabe quanto entrou e quanto sobrou. A tabela aceita também
+    `redemption` (resgate: nem renda nem gasto), `yield` (rendimento, conta
+    como renda) e `refund` (estorno sem compra de origem, abate o gasto),
+    conforme o parecer financeiro https://claude.ai/artifact/KVDYUvsTeGKpNyYJ5nPVYr.
   - `card_payment` (pagamento de fatura) não é gravado: os gastos já vêm
     item a item da fatura. O resto também fica de fora.
   - Regra única de seleção: `src/lib/importSelection.ts`.

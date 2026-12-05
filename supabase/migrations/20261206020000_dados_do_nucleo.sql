@@ -8,6 +8,8 @@
 -- * import_sessions.account_id e diagnosis: a conta da importação e o
 --   diagnóstico da educadora (preenchido no PR 4).
 -- * get_cycle_summary: o resumo do ciclo que o Raio-X (PR 3) lê numa ida só.
+-- * Categorias padrão "Juros e tarifas", "Apostas" e "Dinheiro sacado"
+--   (parecer financeiro: nunca diluir juros em "Serviços").
 
 -- ---------------------------------------------------------------------------
 -- money_movements
@@ -19,7 +21,10 @@ CREATE TABLE IF NOT EXISTS public.money_movements (
   import_session_id uuid REFERENCES public.import_sessions(id) ON DELETE SET NULL,
   date date NOT NULL,
   amount numeric(12,2) NOT NULL CHECK (amount > 0),
-  kind text NOT NULL CHECK (kind IN ('income', 'investment')),
+  -- Parecer financeiro (05/12): renda, aporte, resgate, rendimento e estorno.
+  -- Resgate é dinheiro da própria pessoa voltando (nem renda nem gasto);
+  -- rendimento é renda de capital; estorno sem compra de origem abate o gasto.
+  kind text NOT NULL CHECK (kind IN ('income', 'investment', 'redemption', 'yield', 'refund')),
   description text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -92,6 +97,20 @@ ALTER TABLE public.import_sessions
   ADD COLUMN IF NOT EXISTS diagnosis jsonb;
 
 -- ---------------------------------------------------------------------------
+-- Categorias padrão do parecer financeiro
+-- ---------------------------------------------------------------------------
+INSERT INTO public.categories (name, icon, color, is_default, user_id)
+SELECT v.name, v.icon, v.color, true, NULL
+FROM (VALUES
+  ('Juros e tarifas', '🏦', '#dc2626'),
+  ('Apostas', '🎰', '#7c3aed'),
+  ('Dinheiro sacado', '💵', '#64748b')
+) AS v(name, icon, color)
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.categories c WHERE c.is_default AND c.name = v.name
+);
+
+-- ---------------------------------------------------------------------------
 -- get_cycle_summary
 -- ---------------------------------------------------------------------------
 -- SECURITY INVOKER: lê só o que a RLS deixa o chamador ver. O ciclo vem de
@@ -132,12 +151,21 @@ BEGIN
   FROM public.expenses
   WHERE user_id = v_user AND date >= v_start AND date < v_end;
 
+  -- Estorno sem compra de origem abate o gasto do ciclo.
+  v_spent := v_spent - COALESCE((
+    SELECT SUM(amount) FROM public.money_movements
+    WHERE user_id = v_user AND kind = 'refund' AND date >= v_start AND date < v_end
+  ), 0);
+
   SELECT COALESCE(SUM(amount), 0) INTO v_prev_spent
   FROM public.expenses
   WHERE user_id = v_user AND date >= v_prev_start AND date < v_start;
 
+  -- Rendimento conta como renda; resgate não entra em nada (é a pessoa
+  -- tirando o próprio dinheiro). As regras finas do parecer (estorno, renda
+  -- média, comprometimento) chegam com o Raio-X no PR 3.
   SELECT
-    COALESCE(SUM(amount) FILTER (WHERE kind = 'income'), 0),
+    COALESCE(SUM(amount) FILTER (WHERE kind IN ('income', 'yield')), 0),
     COALESCE(SUM(amount) FILTER (WHERE kind = 'investment'), 0)
   INTO v_income, v_invested
   FROM public.money_movements
