@@ -286,7 +286,12 @@ async function parseStatementViaAI(
           description: tx.description,
           amount: Math.abs(amount),
           type: tx.type === 'credit' || tx.type === 'investment' ? 'credit' : 'debit',
-          forcedClassification: tx.type === 'investment' ? 'investment' : undefined,
+          // A IA marca aplicação e resgate como "investment" sem dizer o
+          // sentido (o valor vem sempre positivo); a descrição decide:
+          // resgate é volta de dinheiro, não aporte.
+          forcedClassification: tx.type === 'investment'
+            ? (/resgat/i.test(tx.description) ? 'redemption' : 'investment')
+            : undefined,
           // O serviço usa null para "ausente"; ParsedTransaction usa undefined.
           documentNumber: tx.documentNumber ?? undefined,
         },
@@ -324,6 +329,9 @@ async function parseStatementViaAI(
 // DUPLICATE DETECTION
 // =============================================================================
 
+/** Classificações gravadas em `money_movements` (igual a `src/lib/importSelection.ts`). */
+const MOVEMENT_CLASSIFICATIONS: readonly string[] = ['income', 'yield', 'investment', 'redemption', 'refund'];
+
 /**
  * Gasto é comparado com gasto e entrada com entrada: mesmo valor, até um dia
  * de diferença e o começo do nome batendo.
@@ -333,7 +341,7 @@ function checkDuplicates(
   existing: ExistingRecord[]
 ): ParsedTransaction[] {
   return transactions.map(tx => {
-    const kind = tx.classification === 'income' || tx.classification === 'investment' ? 'movement' : 'expense';
+    const kind = MOVEMENT_CLASSIFICATIONS.includes(tx.classification ?? '') ? 'movement' : 'expense';
     const txDate = new Date(tx.date);
     const label = tx.merchant.toLowerCase();
 
