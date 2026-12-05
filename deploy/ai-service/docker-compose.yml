@@ -4,6 +4,16 @@ services:
       context: ./repo/services/ai
     image: entenda-ai:latest
     restart: unless-stopped
+    # Teto de memória: um PDF grande em base64 (bodyLimit 11 MB) não pode
+    # derrubar a VPS inteira. O HEALTHCHECK está no Dockerfile; o monitor
+    # externo é .github/workflows/monitor.yml.
+    mem_limit: 512m
+    # Sem rotação, o log do Docker cresce até encher o disco da VPS.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     env_file:
       - .env
     expose:

@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 import { AIServiceError, bearerToken, callAIService } from '../_shared/aiService.ts';
 
 import { corsHeaders } from '../_shared/cors.ts';
+import { withTiming } from '../_shared/timing.ts';
 import { billingPeriodFor, todayInSaoPaulo } from '../_shared/billingPeriod.ts';
 
 interface ChatExpense {
@@ -11,7 +12,7 @@ interface ChatExpense {
   categories?: { name: string } | null;
 }
 
-serve(async (req) => {
+serve(withTiming('chat-assistant', async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -247,4 +248,4 @@ serve(async (req) => {
       }
     );
   }
-});
+}));

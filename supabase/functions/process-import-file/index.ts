@@ -23,6 +23,7 @@ import {
 } from '../_shared/transactionClassification.ts';
 
 import { corsHeaders } from '../_shared/cors.ts';
+import { withTiming } from '../_shared/timing.ts';
 
 /** Registro já gravado, para achar duplicata: gasto ou entrada. */
 interface ExistingRecord {
@@ -381,7 +382,7 @@ async function generateFileHash(content: string): Promise<string> {
 // MAIN HANDLER
 // =============================================================================
 
-serve(async (req) => {
+serve(withTiming('process-import-file', async (req, perf) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -413,6 +414,8 @@ serve(async (req) => {
     }
 
     console.log(`Processing ${fileType} file for user ${user.id}`);
+    perf.tag('file_type', String(fileType));
+    perf.count('bytes', String(fileContent).length * 0.75);
 
     // atob() sozinho mapeia byte-a-byte como Latin-1; extrato PT-BR com
     // acento (UTF-8 multi-byte) chegava como mojibake ("ção" -> "Ã§Ã£o") e
@@ -485,6 +488,7 @@ serve(async (req) => {
 
     let result: ImportResult;
 
+    let pdfUsedAI = false;
     if (fileType === 'csv') {
       const { headers, rows } = parseCSV(content);
       const autoMapping = autoDetectMapping(headers);
@@ -535,6 +539,7 @@ serve(async (req) => {
       console.log('Processing PDF file with AI extraction...');
       
       const pdfResult = await parsePDF(fileContent, ctx, token);
+      pdfUsedAI = pdfResult.usedAI;
       
       if (pdfResult.error) {
         return new Response(
@@ -571,6 +576,8 @@ serve(async (req) => {
       throw new Error(`Formato não suportado: ${fileType}`);
     }
 
+    perf.count('rows', result.totalCount);
+    if (fileType === 'pdf') perf.tag('used_ai', pdfUsedAI);
     console.log(`Parsed ${result.totalCount} transactions: ${result.duplicatesCount} duplicates, ${result.excludedCount} excluded, ${result.reviewCount} for review`);
 
     return new Response(
@@ -595,4 +602,4 @@ serve(async (req) => {
       }
     );
   }
-});
+}));

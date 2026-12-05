@@ -36,3 +36,27 @@ quando as telas da versão enxuta estiverem no ar.
 ## Relatórios
 
 Resumos mensais ficam em `docs/perf/AAAA-MM.md`.
+
+## Como medir
+
+- **Bundle:** `npm run build && npm run check:bundle`. Limites em
+  `scripts/bundle-budget.json` (hoje o teto é a linha de base, para não
+  piorar; desce para a meta com a issue #94). O job "Bundle Budget" do CI
+  falha acima deles e escreve a tabela por tela no resumo do job.
+- **Functions:** cada chamada grava uma linha
+  `{"evt":"perf","fn":...,"status":...,"total_ms":...}` no log
+  (`supabase/functions/_shared/timing.ts`); chamadas ao serviço de IA saem
+  como `"fn":"ai-service"` com a rota. Só números e rótulos fixos, nunca dado
+  da pessoa. Consulta da revisão semanal (`query_logs`, janela de 24 h):
+
+  ```sql
+  select JSONExtractString(event_message, 'fn') fn, count() n,
+         quantile(0.5)(JSONExtractFloat(event_message, 'total_ms')) p50,
+         quantile(0.95)(JSONExtractFloat(event_message, 'total_ms')) p95,
+         countIf(JSONExtractInt(event_message, 'status') >= 500) e5xx
+  from logs
+  where source = 'function_logs' and startsWith(event_message, '{"evt":"perf"')
+  group by fn
+  ```
+- **Disponibilidade:** `.github/workflows/monitor.yml`, detalhes em
+  `deploy/ai-service/README.md`.
