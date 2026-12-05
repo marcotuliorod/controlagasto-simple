@@ -6,6 +6,7 @@
  */
 import { createGeminiProvider } from "./providers/gemini.ts";
 import { createFallbackProvider } from "./providers/fallback.ts";
+import { createMaritacaProvider, type MaritacaJsonMode } from "./providers/maritaca.ts";
 import type { LLMProvider } from "./providers/types.ts";
 import { createKeyResolver, jwksUrlFor, type KeyResolver } from "./http/auth.ts";
 
@@ -54,9 +55,27 @@ function buildProvider(): LLMProvider {
         createGeminiProvider({ apiKey, model: fallbackModel }),
       );
     }
+    case "maritaca": {
+      const apiKey = required("MARITACA_API_KEY");
+      const jsonModeEnv = process.env["MARITACA_JSON_MODE"]?.trim();
+      if (jsonModeEnv && jsonModeEnv !== "json_schema" && jsonModeEnv !== "prompt") {
+        throw new Error(`MARITACA_JSON_MODE inválido: "${jsonModeEnv}". Use json_schema ou prompt.`);
+      }
+      const base = {
+        apiKey,
+        ...(jsonModeEnv && { jsonMode: jsonModeEnv as MaritacaJsonMode }),
+      };
+      const primary = createMaritacaProvider({
+        ...base,
+        ...(process.env["AI_MODEL"] && { model: process.env["AI_MODEL"] }),
+      });
+      const fallbackModel = process.env["AI_FALLBACK_MODEL"]?.trim();
+      if (!fallbackModel) return primary;
+      return createFallbackProvider(primary, createMaritacaProvider({ ...base, model: fallbackModel }));
+    }
     default:
       // Falha no boot, não na primeira requisição do usuário.
-      throw new Error(`AI_PROVIDER desconhecido: "${kind}". Suportados: gemini.`);
+      throw new Error(`AI_PROVIDER desconhecido: "${kind}". Suportados: gemini, maritaca.`);
   }
 }
 

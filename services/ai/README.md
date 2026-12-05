@@ -27,8 +27,10 @@ Nenhum arquivo em `domain/` importa de `providers/` além de `providers/types.ts
 | `SUPABASE_URL` | uma das duas | — | URL do projeto. Deriva o JWKS, para validar token **assimétrico** (ES256/RS256) |
 | `SUPABASE_JWT_SECRET` | uma das duas | — | Segredo **HS256** do GoTrue. É o que o stack local emite |
 | `GEMINI_API_KEY` | sim (com `AI_PROVIDER=gemini`) | — | Chave do provedor. **Nunca** vai ao browser |
-| `AI_PROVIDER` | não | `gemini` | Adapter a usar |
-| `AI_MODEL` | não | `gemini-3.5-flash` | Sobrescreve o modelo |
+| `AI_PROVIDER` | não | `gemini` | Adapter a usar: `gemini` ou `maritaca` |
+| `MARITACA_API_KEY` | sim (com `AI_PROVIDER=maritaca`) | — | Chave da Maritaca. Com ela, `AI_MODEL` padrão é `sabiazinho-4`; use o sufixo `-br-sp` para processar no Brasil |
+| `MARITACA_JSON_MODE` | não | `json_schema` | `prompt` desliga o `response_format` se a API recusar o campo; o schema continua no system |
+| `AI_MODEL` | não | `gemini-3.5-flash` (gemini) / `sabiazinho-4` (maritaca) | Sobrescreve o modelo |
 | `AI_FALLBACK_MODEL` | não | — | Modelo reserva, mesma chave. Só é chamado quando o principal responde 429, 503 ou outro 5xx (ver `providers/fallback.ts`). Vazio = sem reserva |
 | `PORT` | não | `8787` | Porta HTTP |
 | `ALLOWED_ORIGINS` | não | `http://localhost:8080` | Origens de CORS, separadas por vírgula |
@@ -229,3 +231,10 @@ são corretamente ignorados.
 **Pendente:** migrar os 4 call sites do frontend (Fase 3) — o app continua
 chamando as edge functions antigas. Enquanto isso não acontecer, este serviço
 não está em uso e as chamadas ao gateway Lovable seguem ativas.
+
+## Comparar provedores
+
+`scripts/compare-providers.ts` roda os mesmos casos (chat, insights, extrato em
+texto) em Gemini e Maritaca e grava uma linha JSON por caso e provedor, com o
+tempo e a resposta. Exemplo de casos em `scripts/compare-cases.example.json`.
+Rode fora da produção, com casos sintéticos ou anonimizados.

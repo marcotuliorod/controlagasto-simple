@@ -26,3 +26,32 @@ describe("loadConfig: modelo reserva", () => {
     );
   });
 });
+
+describe("loadConfig: maritaca", () => {
+  it("monta o adapter com modelo e reserva", () => {
+    vi.stubEnv("SUPABASE_JWT_SECRET", "segredo-de-teste");
+    vi.stubEnv("AI_PROVIDER", "maritaca");
+    vi.stubEnv("MARITACA_API_KEY", "chave");
+    vi.stubEnv("AI_MODEL", "sabiazinho-4-br-sp");
+    vi.stubEnv("AI_FALLBACK_MODEL", "sabia-4-br-sp");
+
+    expect(loadConfig().provider.name).toBe(
+      "maritaca:sabiazinho-4-br-sp|reserva:maritaca:sabia-4-br-sp",
+    );
+  });
+
+  it("sem chave falha no boot", () => {
+    vi.stubEnv("SUPABASE_JWT_SECRET", "segredo-de-teste");
+    vi.stubEnv("AI_PROVIDER", "maritaca");
+    vi.stubEnv("MARITACA_API_KEY", "");
+    expect(() => loadConfig()).toThrow(/MARITACA_API_KEY/);
+  });
+
+  it("MARITACA_JSON_MODE desconhecido falha no boot", () => {
+    vi.stubEnv("SUPABASE_JWT_SECRET", "segredo-de-teste");
+    vi.stubEnv("AI_PROVIDER", "maritaca");
+    vi.stubEnv("MARITACA_API_KEY", "chave");
+    vi.stubEnv("MARITACA_JSON_MODE", "xml");
+    expect(() => loadConfig()).toThrow(/MARITACA_JSON_MODE/);
+  });
+});

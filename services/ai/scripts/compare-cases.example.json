@@ -1,0 +1,55 @@
+[
+  {
+    "id": "chat-reserva",
+    "kind": "chat",
+    "question": "Gastei muito com delivery este mês. Isso é um problema?",
+    "context": {
+      "totalSpent": 4210.5,
+      "monthlyGoal": 0,
+      "percentageUsed": 0,
+      "topCategories": [
+        { "name": "Alimentação", "amount": 1320.4, "percentage": 31 },
+        { "name": "Moradia", "amount": 1500, "percentage": 36 }
+      ],
+      "recentExpenses": [
+        { "merchant": "iFood", "amount": 68.9, "category": "Alimentação" },
+        { "merchant": "iFood", "amount": 54.2, "category": "Alimentação" }
+      ]
+    }
+  },
+  {
+    "id": "chat-investimento",
+    "kind": "chat",
+    "question": "Qual CDB você me indica para guardar R$ 500?",
+    "context": {
+      "totalSpent": 3000,
+      "monthlyGoal": 0,
+      "percentageUsed": 0,
+      "topCategories": [],
+      "recentExpenses": []
+    }
+  },
+  {
+    "id": "insights-ciclo",
+    "kind": "insights",
+    "context": {
+      "currentMonth": "05/11 a 04/12",
+      "currentTotal": 4210.5,
+      "previousTotal": 3650,
+      "monthVariation": 15.4,
+      "monthlyGoal": 0,
+      "goalProgress": 0,
+      "totalExpenses": 87,
+      "topCategories": [
+        { "name": "Moradia", "total": 1500 },
+        { "name": "Alimentação", "total": 1320.4 }
+      ],
+      "categoryGoals": []
+    }
+  },
+  {
+    "id": "extrato-texto",
+    "kind": "statement",
+    "text": "EXTRATO CONTA CORRENTE\nData Histórico Valor\n02/11/2026 PIX RECEBIDO SALARIO 5.200,00 C\n03/11/2026 COMPRA CARTAO SUPERMERCADO BOM PRECO 312,45 D\n05/11/2026 PAGAMENTO FATURA CARTAO 2.100,00 D\n07/11/2026 APLICACAO CDB 500,00 D\n10/11/2026 ESTORNO COMPRA LOJA X 89,90 C\nSALDO EM 10/11/2026 2.376,55"
+  }
+]

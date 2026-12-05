@@ -20,5 +20,5 @@
     // namespace, parameter properties), em vez de descobrir isso no deploy.
     "erasableSyntaxOnly": true
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "scripts/**/*.ts"]
 }

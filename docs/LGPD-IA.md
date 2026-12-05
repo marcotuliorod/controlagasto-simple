@@ -72,6 +72,19 @@ precisa devolver. Redigi-lo quebraria a funcionalidade sem ganho de privacidade.
   foram processados por IA?" — relevante para direito de acesso.
 - **Localização do processamento** não está fixada por configuração.
 
+### Fornecedores avaliados (05/12/2026)
+
+Avaliação completa: https://claude.ai/artifact/KjnqRiwHR9PKx5aE35oRbP.
+
+| Fornecedor | Treina com o conteúdo? | Retenção | Onde processa |
+|---|---|---|---|
+| Gemini, plano gratuito | **Sim** | do Google | EUA |
+| Gemini, plano pago | Não | do Google | EUA (transferência internacional) |
+| Maritaca (`AI_PROVIDER=maritaca`) | Não, pelos termos e pela política | Descartado após a resposta; logs de erro até 30 dias | Brasil com modelo `-br-sp`; Maritaca atua como operadora na API |
+
+Com a Maritaca, PDF escaneado não é lido (o adapter não aceita documento):
+só passa extrato com camada de texto, que é o caso do PDF gerado pelo banco.
+
 ## Regras para quem for mexer
 
 1. **Não envie o que não for necessário.** `generate-insights` é a referência:
