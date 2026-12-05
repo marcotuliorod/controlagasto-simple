@@ -98,7 +98,7 @@ test.describe('RPC: isolamento por usuário', () => {
     expect(progresso.ok(), await progresso.text()).toBe(true);
 
     // SECURITY INVOKER: só soma o que a RLS deixa este usuário ver.
-    const resumo = await rpc(page, 'get_cycle_summary', { p_reference_date: hoje }, token);
+    const resumo = await rpc(page, 'get_cycle_summary', { p_reference_date: hoje, p_account_id: null }, token);
     expect(resumo.ok(), await resumo.text()).toBe(true);
     const corpo = await resumo.json();
     expect(corpo.start_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);

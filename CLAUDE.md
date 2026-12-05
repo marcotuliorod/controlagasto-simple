@@ -342,7 +342,8 @@ continua sem rede de proteção E2E.
 - **Conta:** o seletor da importação começa em "Pelo banco do arquivo"; a
   conta com o nome do banco detectado é usada ou criada na hora.
 - **Resumo do ciclo (Raio-X):** `get_cycle_summary(p_reference_date,
-  p_account_id)` (SECURITY INVOKER) devolve gasto (menos estornos), entradas, aportes,
+  p_account_id)` (SECURITY INVOKER; o app manda os dois, nulos quando não há — a versão
+  antiga de um parâmetro sai no PR 6) devolve gasto (menos estornos), entradas, aportes,
   sobra, parcelas a vencer, parcelas dos próximos 3 ciclos, renda média de 3
   ciclos, sinais de fatura ausente e gasto por categoria numa ida só. O que a
   tela mostra ou esconde (sobra só com renda, comprometimento, aviso de

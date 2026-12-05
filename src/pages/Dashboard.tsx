@@ -40,9 +40,11 @@ function useCycleSummary(referenceDate: string | null, accountId: string | null)
   return useQuery({
     queryKey: ["cycle_summary", referenceDate, accountId],
     queryFn: async (): Promise<CycleSummary> => {
+      // Os dois nomes vão sempre, mesmo nulos: é o que separa esta versão da
+      // antiga, de um parâmetro, que sai no PR 6.
       const { data, error } = await supabase.rpc("get_cycle_summary", {
-        ...(referenceDate ? { p_reference_date: referenceDate } : {}),
-        ...(accountId ? { p_account_id: accountId } : {}),
+        p_reference_date: referenceDate,
+        p_account_id: accountId,
       });
       if (error) throw error;
       return normalizeCycleSummary((data ?? {}) as Record<string, unknown>);

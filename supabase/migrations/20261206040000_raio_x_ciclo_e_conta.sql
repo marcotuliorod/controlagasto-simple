@@ -8,14 +8,15 @@
 --   importação (até hoje), e não o de hoje: quem importa em 05/12 o extrato
 --   de novembro precisa ver novembro na primeira sessão.
 --
--- A assinatura muda, então a função antiga sai antes (CREATE OR REPLACE não
--- troca a lista de parâmetros e criaria uma sobrecarga ambígua).
-
-DROP FUNCTION IF EXISTS public.get_cycle_summary(date);
+-- A assinatura muda e a migration não apaga nada: a versão de um parâmetro,
+-- get_cycle_summary(date), fica para o shell de PWA antigo e sai na limpeza
+-- do banco (PR 6). Para as duas não ficarem ambíguas, os dois parâmetros
+-- daqui não têm DEFAULT: o app sempre manda os dois (null quando não há),
+-- e o PostgREST escolhe a função pelos nomes enviados.
 
 CREATE OR REPLACE FUNCTION public.get_cycle_summary(
-  p_reference_date date DEFAULT NULL,
-  p_account_id uuid DEFAULT NULL
+  p_reference_date date,
+  p_account_id uuid
 )
 RETURNS jsonb
 LANGUAGE plpgsql
