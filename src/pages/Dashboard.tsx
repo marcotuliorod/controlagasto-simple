@@ -18,6 +18,7 @@ import {
   isEmptyCycle,
   lastDayOfCycle,
   neighborCycles,
+  cycleLabel,
   normalizeCycleSummary,
   showLeftOver,
   spendingChange,
@@ -97,7 +98,8 @@ export default function Dashboard() {
   const activeAccounts = (accounts ?? []).filter((a) => a.is_active || a.id === accountId);
 
   const subtitle = summary ? formatDateRange(summary.start_date, summary.end_date) : "Ciclo";
-  const neighbors = summary ? neighborCycles(summary, todaySaoPaulo()) : null;
+  const today = todaySaoPaulo();
+  const neighbors = summary ? neighborCycles(summary, today) : null;
 
   const update = (key: "ciclo" | "conta", value: string | null) => {
     const next = new URLSearchParams(params);
@@ -114,20 +116,23 @@ export default function Dashboard() {
 
       {summary && (
         <section className="mx-4 mt-1 flex flex-wrap items-center gap-2" aria-label="Ciclo e conta">
-          <div className="flex items-center rounded-[10px] bg-muted p-0.5">
+          <div className="flex min-w-0 items-center rounded-[10px] bg-muted p-0.5">
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-11"
+              className="h-11 w-11 shrink-0"
               aria-label="Ciclo anterior"
               onClick={() => neighbors && update("ciclo", neighbors.previous)}
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </Button>
+            <span className="min-w-[6.5rem] px-1 text-center text-sm font-medium" aria-live="polite">
+              {cycleLabel(summary, today)}
+            </span>
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-11"
+              className="h-11 w-11 shrink-0"
               aria-label="Próximo ciclo"
               disabled={!neighbors?.next}
               onClick={() => neighbors?.next && update("ciclo", neighbors.next)}
@@ -135,9 +140,14 @@ export default function Dashboard() {
               <ChevronRight className="h-5 w-5" aria-hidden="true" />
             </Button>
           </div>
+          {neighbors?.next && (
+            <Button variant="ghost" className="h-11 px-2 text-primary" onClick={() => update("ciclo", today)}>
+              Ciclo atual
+            </Button>
+          )}
           {activeAccounts.length > 1 && (
             <Select value={accountId ?? "all"} onValueChange={(v) => update("conta", v === "all" ? null : v)}>
-              <SelectTrigger aria-label="Conta" className="h-10 min-w-0 flex-1 rounded-[10px] border-0 bg-muted">
+              <SelectTrigger aria-label="Conta" className="h-11 min-w-0 flex-1 rounded-[10px] border-0 bg-muted focus:ring-0 focus:ring-offset-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

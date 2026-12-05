@@ -3,6 +3,7 @@ import {
   cardBillNotice,
   lastDayOfCycle,
   neighborCycles,
+  cycleLabel,
   categoryShares,
   commitmentPercent,
   isEmptyCycle,
@@ -82,6 +83,13 @@ describe("navegação entre ciclos", () => {
     const ciclo = { start_date: "2026-03-10", end_date: "2026-04-10" };
     expect(neighborCycles(ciclo, "2026-12-05")).toEqual({ previous: "2026-03-09", next: "2026-04-10" });
     expect(lastDayOfCycle(ciclo)).toBe("2026-04-09");
+  });
+
+  it("rotula o ciclo pelo mês ou pelas pontas", () => {
+    expect(cycleLabel({ start_date: "2026-11-01", end_date: "2026-12-01" }, "2026-12-05")).toBe("novembro");
+    expect(cycleLabel({ start_date: "2025-11-01", end_date: "2025-12-01" }, "2026-12-05")).toBe("novembro de 2025");
+    expect(cycleLabel({ start_date: "2026-03-10", end_date: "2026-04-10" }, "2026-12-05")).toBe("10 mar a 9 abr");
+    expect(cycleLabel({ start_date: "2025-12-10", end_date: "2026-01-10" }, "2026-12-05")).toBe("10 dez a 9 jan de 2026");
   });
 
   it("virada de ano e de mês curto", () => {

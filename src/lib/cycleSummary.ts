@@ -134,3 +134,20 @@ export function neighborCycles(summary: Pick<CycleSummary, "start_date" | "end_d
 export function lastDayOfCycle(summary: Pick<CycleSummary, "end_date">): string {
   return dayBefore(summary.end_date);
 }
+
+const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/**
+ * Rótulo do ciclo entre as setas do seletor, como o Calendário do iOS.
+ * Ciclo que começa no dia 1 é um mês ("novembro"); os outros mostram as
+ * pontas ("10 mar a 9 abr"). O ano só aparece fora do ano corrente.
+ */
+export function cycleLabel(summary: Pick<CycleSummary, "start_date" | "end_date">, today: string): string {
+  const [sy, sm, sd] = summary.start_date.split("-").map(Number);
+  const [ly, lm, ld] = lastDayOfCycle(summary).split("-").map(Number);
+  const thisYear = Number(today.slice(0, 4));
+  const year = ly !== thisYear || sy !== thisYear ? ` de ${ly}` : "";
+  if (sd === 1) return `${MONTHS[sm - 1]}${year}`;
+  return `${sd} ${MONTHS_SHORT[sm - 1]} a ${ld} ${MONTHS_SHORT[lm - 1]}${year}`;
+}
