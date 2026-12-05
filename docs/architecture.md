@@ -1,216 +1,68 @@
-# Architecture Documentation
+# Arquitetura
 
-## Technology Stack
+Versão enxuta (dez/2026): importação de extrato/fatura + IA educadora. O app
+roda em três lugares e não tem servidor próprio. Decisões que sustentam esta
+forma estão em [`docs/adr/`](adr/); orçamentos de performance em
+[`docs/perf/`](perf/README.md).
 
-### Frontend
-- **React 18** - UI library
-- **TypeScript** - Type safety
-- **Vite** - Build tool and dev server
-- **Tailwind CSS** - Utility-first CSS framework
-- **Shadcn/ui** - Component library
-- **React Query** - Server state management
-- **React Router** - Client-side routing
+Plano de avaliação aprovado em 05/12/2026:
+https://claude.ai/artifact/USaqpZMqBzLhyo2YXFyaMh
 
-### Backend (Supabase)
-- **Supabase** - Backend as a service
-  - PostgreSQL database
-  - Authentication
-  - Row Level Security (RLS)
-  - Edge Functions
-  - Storage
-  - Realtime subscriptions
-
-## Project Structure
+## Onde cada parte roda
 
 ```
-├── src/
-│   ├── components/          # Reusable UI components
-│   │   ├── ui/             # Shadcn components
-│   │   ├── chat/           # Chat assistant components
-│   │   └── simulators/     # Financial simulators
-│   ├── pages/              # Route pages
-│   ├── hooks/              # Custom React hooks
-│   ├── lib/                # Utility functions
-│   ├── integrations/       # External integrations
-│   │   └── supabase/       # Supabase client and types
-│   ├── providers/          # Context providers
-│   ├── routes/             # Route guards
-│   └── schemas/            # Zod validation schemas
-├── supabase/
-│   ├── functions/          # Edge Functions
-│   └── config.toml         # Supabase configuration
-├── e2e/                    # E2E tests
-├── docs/                   # Documentation
-└── public/                 # Static assets
+Celular / navegador
+  └─ SPA React (PWA) servida pela Vercel
+       ├─ supabase-js ── Auth (JWT do usuário)
+       ├─ supabase-js ── Postgres via REST/RPC (RLS em toda tabela)
+       └─ functions.invoke ── Edge functions (Deno, no Supabase)
+                                 ├─ Postgres (service role só quando precisa)
+                                 └─ services/ai na VPS (JWT do usuário repassado)
+                                        └─ fornecedor de IA (hoje Gemini)
 ```
 
-## Key Features
+| Parte | Onde | Responsabilidade |
+| --- | --- | --- |
+| Frontend | Vercel (estático) | Telas, cache de servidor via React Query, service worker só com precache |
+| Auth + Postgres | Supabase | Identidade, dados, agregação do ciclo (`get_cycle_summary`), RLS |
+| Edge functions | Supabase | `process-import-file`, `generate-insights`, `chat-assistant`, `delete-account` |
+| Serviço de IA | VPS (Docker) | Única porta para fornecedor de IA; timeout, retry, cache, redação de PII |
 
-### 1. Billing Cycle Management
-- Custom cycle day configuration (1-28)
-- All reports and budgets respect user's billing cycle
-- See `docs/billing-cycle.md` for details
+## Fluxos principais
 
-### 2. Expense Tracking
-- Entrada exclusiva por importação de extrato/fatura (sem lançamento manual)
-- Edição e exclusão do que foi importado
-- Multi-account support
-- Category-based organization
+### Importação (única entrada de gasto)
 
-### 3. Financial Insights
-- AI-powered insights generation
-- Budget vs actual analysis
-- Spending patterns detection
-- Health score calculation
+1. A pessoa envia CSV, OFX ou PDF em `/import-transactions`.
+2. `process-import-file` valida o JWT, lê o arquivo e classifica cada linha
+   (`_shared/transactionClassification.ts`).
+3. PDF: leitura determinística por layout (`_shared/statementParser.ts`);
+   só layout desconhecido vai para a IA (ADR 0002).
+4. A prévia volta para o navegador; a pessoa confere e confirma.
+5. Só `expense` (e transferências confirmadas) vira linha em `expenses`;
+   renda e aportes vão para `money_movements`.
 
-### 4. Reports & Analytics
-- Monthly and custom date ranges
-- Category breakdown
-- Trend analysis
-- Export to PDF/Excel
+### Raio-X e educadora
 
-### 5. Chat Assistant
-- AI-powered financial advice
-- Contextual suggestions
-- Expense queries
+1. O Raio-X lê `get_cycle_summary` (uma chamada, agregada no banco, pelo ciclo
+   de faturamento — ADR 0005).
+2. O diagnóstico em texto vem de `generate-insights`; a conversa, de
+   `chat-assistant`. Ambas chamam `services/ai` por `_shared/aiService.ts`.
 
-### 6. Educational Content
-- Financial literacy articles
-- Interactive quizzes
-- Financial simulators
+## O que não existe (de propósito)
 
-## Data Flow
+- Servidor de aplicação próprio (ADR 0001).
+- Tempo real, cron e push (ADR 0004).
+- Chamada direta a fornecedor de IA fora de `services/ai/src/providers/` (ADR 0003).
+- Lançamento manual de despesa.
 
-### Expense Creation
-1. User envia extrato/fatura em `ImportTransactions`
-2. `process-import-file` parseia e devolve as transações para revisão
-3. User confere, ajusta categorias e confirma
-4. Mutation sent to Supabase via React Query
-5. RLS policies validate user access
-6. Database triggers create audit logs
-7. Edge function checks category goals
-8. Push notification sent if threshold exceeded
-9. Realtime subscription updates other clients
+## Pontos de atenção conhecidos
 
-### Report Generation
-1. User selects date range or billing cycle
-2. `useQuery` fetches expenses for period
-3. Client-side aggregation and calculations
-4. Data visualization with `recharts`
-5. Optional PDF export via `html2pdf.js`
+- O serviço de IA é uma instância única na VPS; se cair, PDF desconhecido e
+  educadora param juntos. Monitor e healthcheck estão no plano (P4).
+- Logs do Supabase no plano Free duram 1 dia; a medição de latência depende da
+  agregação diária descrita em `docs/perf/README.md`.
 
-## Database Schema
+## Testes e CI
 
-### Core Tables
-- `profiles` - User profiles and settings
-- `expenses` - Expense records
-- `categories` - Expense categories
-- `accounts` - Financial accounts (wallet, bank, etc.)
-- `monthly_goals` - Budget goals per cycle
-- `category_goals` - Per-category spending limits
-- `audit_logs` - Change history
-
-### Auth Integration
-- RLS policies enforce user isolation
-- `auth.uid()` used in policies
-- Profile auto-created on signup via trigger
-
-## State Management
-
-### Server State (React Query)
-- Caching with stale-time optimization
-- Optimistic updates for better UX
-- Background refetching
-- Query invalidation on mutations
-
-### Local State
-- React hooks for component state
-- Context for theme and PWA install
-- No global state management needed
-
-## Performance Optimizations
-
-### Code Splitting
-- Lazy loading of routes
-- Dynamic imports for heavy components
-- Suspense boundaries
-
-### Query Optimization
-- Minimal field selection in Supabase queries
-- Pagination for large lists
-- Indexed database queries
-- Debounced search inputs
-
-### Caching Strategy
-- React Query cache (5 min stale time for static data)
-- Supabase realtime for live updates
-- Service worker for offline support
-
-## Security
-
-### Authentication
-- Email/password authentication
-- Auto-confirm in development
-- Secure password requirements
-
-### Authorization
-- Row Level Security (RLS) on all tables
-- User can only access own data
-- Service role key only in Edge Functions
-
-### Data Protection
-- HTTPS enforced
-- Secrets in environment variables
-- CORS properly configured
-- Input validation on client and server
-
-## Testing Strategy
-
-### Unit Tests (Vitest)
-- Utility functions
-- Hooks
-- Component logic
-- >80% coverage goal
-
-### E2E Tests (Playwright)
-- Critical user journeys
-- Cross-browser testing
-- Mobile viewport testing
-
-### CI/CD
-- Automated testing on PR
-- Lighthouse CI for performance
-- Type checking
-- Linting
-
-See `docs/testing.md` for detailed testing guide.
-
-## Deployment
-
-### Build Process
-```bash
-npm run build
-```
-- Vite builds optimized production bundle
-- TypeScript type checking
-- Asset optimization
-- Service worker generation
-
-### Environment Variables
-- `VITE_SUPABASE_URL` - Supabase project URL
-- `VITE_SUPABASE_PUBLISHABLE_KEY` - Supabase anon key
-- Gerenciado via Supabase CLI (migrations, functions, secrets)
-
-## Future Considerations
-
-### Scalability
-- Current architecture supports thousands of users
-- Database indices optimize query performance
-- Edge Functions auto-scale with traffic
-- CDN for static assets
-
-### Extensibility
-- Modular component structure
-- Clear separation of concerns
-- Typed interfaces
-- Documentation for new features
+Ver `docs/testing.md`. O CI roda lint, typecheck, Vitest, testes Deno de
+`_shared/`, E2E com Supabase local, testes do serviço de IA e Lighthouse.

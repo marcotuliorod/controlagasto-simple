@@ -509,6 +509,8 @@ For deeper dives into specific features, see:
 - [Testing Guide](docs/testing.md)
 - [PWA Setup](docs/pwa-setup.md)
 - [Architecture](docs/architecture.md)
+- [ADRs](docs/adr/README.md) - decisões de arquitetura em vigor; leia antes de mudar o que elas cobrem
+- [Orçamentos de performance](docs/perf/README.md) - limites de bundle, Web Vitals e latência
 - [Design System](docs/design-system.md) - padrão iOS: tokens, componentes `src/components/ios`, regras do vidro
 - [Guia de linguagem](docs/guia-de-linguagem.md) - voz, padrões de toast/erro/vazio, glossário e limites da educadora
 - [Task Criticality Policy](docs/WORKFLOW.md) - how to scope effort/review by task risk
