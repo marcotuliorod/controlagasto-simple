@@ -75,7 +75,21 @@ export type TransactionClassification =
   | 'investment'   // Aplicação/Resgate - NÃO IMPORTAR
   | 'transfer'     // Transferência - REVISAR
   | 'government'   // Repasse governamental - NÃO IMPORTAR
+  | 'card_payment' // Pagamento de fatura - NÃO IMPORTAR (os gastos vêm da fatura)
   | 'ignore';      // Saldo, total - NÃO IMPORTAR
+
+/**
+ * Pagamento de fatura de cartão. No extrato da conta, contar como gasto somaria
+ * duas vezes o que já entra item a item pela fatura; na fatura, o crédito do
+ * pagamento não é renda.
+ */
+export const CARD_PAYMENT_PATTERNS = [
+  /pagamento\s+(d[ae]\s+)?fatura/i,
+  /pgto\.?\s*(d[ae]\s+)?fatura/i,
+  /pag\.?\s*fat(ura)?\.?\s*cart/i,
+  /fatura\s+(do\s+)?cart[ãa]o\s+(de\s+cr[ée]dito)?\s*pag/i,
+  /^pagamento\s+recebido\b/i,
+];
 
 // Patterns that should be AUTO-EXCLUDED
 export const AUTO_EXCLUDE_PATTERNS = {
@@ -164,7 +178,12 @@ export function classifyTransaction(
     return 'ignore';
   }
   
-  // 2. Investments (can be debit or credit)
+  // 2. Pagamento de fatura (débito na conta ou crédito na fatura)
+  if (CARD_PAYMENT_PATTERNS.some(p => p.test(description))) {
+    return 'card_payment';
+  }
+
+  // 3. Investments (can be debit or credit)
   if (AUTO_EXCLUDE_PATTERNS.investment.some(p => p.test(description))) {
     return 'investment';
   }

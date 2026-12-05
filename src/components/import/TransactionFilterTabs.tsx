@@ -30,13 +30,18 @@ export function TransactionFilterTabs({
   // Group transactions by classification
   const grouped = useMemo(() => {
     const expenses = transactions.filter(t => t.classification === 'expense' && !t.isDuplicate);
-    const excluded = transactions.filter(t => 
-      ['investment', 'government', 'income', 'ignore'].includes(t.classification || '')
+    // Entradas: renda e aportes, gravados à parte dos gastos.
+    const entries = transactions.filter(t =>
+      (t.classification === 'income' || t.classification === 'investment') && !t.isDuplicate
+    );
+    // O que não entra: pagamento de fatura, repasse, saldo.
+    const notImported = transactions.filter(t =>
+      ['government', 'ignore', 'card_payment'].includes(t.classification || '') && !t.isDuplicate
     );
     const needsReview = transactions.filter(t => t.classification === 'transfer' && !t.isDuplicate);
     const duplicates = transactions.filter(t => t.isDuplicate);
 
-    return { expenses, excluded, needsReview, duplicates };
+    return { expenses, entries, notImported, needsReview, duplicates };
   }, [transactions]);
 
   const selectedExpenses = grouped.expenses.filter(t => t.selected !== false).length;
@@ -52,6 +57,9 @@ export function TransactionFilterTabs({
     );
     onTransactionsChange(updated);
   };
+
+  const selectedEntries = grouped.entries.filter(t => t.selected === true);
+  const entriesAmount = selectedEntries.reduce((sum, t) => sum + t.amount, 0);
 
   const handleSelectAllExpenses = (selected: boolean) => {
     const updated = transactions.map(t => 
@@ -80,6 +88,7 @@ export function TransactionFilterTabs({
 
   const getClassificationIcon = (classification: string) => {
     switch (classification) {
+      case 'card_payment': return <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />;
       case 'income': return <Banknote className="h-4 w-4 text-info" />;
       case 'investment': return <TrendingUp className="h-4 w-4 text-chart-4" />;
       case 'government': return <Building2 className="h-4 w-4 text-muted-foreground" />;
@@ -90,7 +99,8 @@ export function TransactionFilterTabs({
 
   const getClassificationLabel = (classification: string) => {
     switch (classification) {
-      case 'income': return 'Receita';
+      case 'income': return 'Renda';
+      case 'card_payment': return 'Pagamento de fatura';
       case 'investment': return 'Investimento';
       case 'government': return 'Governo';
       case 'transfer': return 'Transferência';
@@ -111,7 +121,7 @@ export function TransactionFilterTabs({
             {selectedExpenses}
           </div>
           <div className="text-sm text-success">
-            Despesas selecionadas
+            Gastos selecionados
           </div>
           <div className="text-xs text-muted-foreground mt-1">
             {formatBRL(totalAmount)}
@@ -119,8 +129,9 @@ export function TransactionFilterTabs({
         </div>
 
         <div className="p-4 rounded-lg bg-muted/50 border">
-          <div className="text-2xl font-bold">{grouped.excluded.length}</div>
-          <div className="text-sm text-muted-foreground">Auto-excluídos</div>
+          <div className="text-2xl font-bold">{selectedEntries.length}</div>
+          <div className="text-sm text-muted-foreground">Entradas selecionadas</div>
+          <div className="text-xs text-muted-foreground mt-1">{formatBRL(entriesAmount)}</div>
         </div>
 
         <div className="p-4 rounded-lg bg-warning/10 dark:bg-warning/[0.14] border border-warning/30">
@@ -145,19 +156,19 @@ export function TransactionFilterTabs({
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="expenses" className="gap-1">
-            <span className="hidden sm:inline">💸</span> Despesas
+            Gastos
             <Badge variant="outline" className="ml-1">{grouped.expenses.length}</Badge>
           </TabsTrigger>
-          <TabsTrigger value="excluded" className="gap-1">
-            <span className="hidden sm:inline">🚫</span> Excluídos
-            <Badge variant="outline" className="ml-1">{grouped.excluded.length}</Badge>
+          <TabsTrigger value="entries" className="gap-1">
+            Entradas
+            <Badge variant="outline" className="ml-1">{grouped.entries.length}</Badge>
           </TabsTrigger>
           <TabsTrigger value="review" className="gap-1">
-            <span className="hidden sm:inline">⚠️</span> Revisar
-            <Badge variant="outline" className="ml-1">{grouped.needsReview.length}</Badge>
+            Revisar
+            <Badge variant="outline" className="ml-1">{grouped.needsReview.length + grouped.notImported.length}</Badge>
           </TabsTrigger>
           <TabsTrigger value="duplicates" className="gap-1">
-            <span className="hidden sm:inline">♻️</span> Duplicados
+            Duplicados
             <Badge variant="outline" className="ml-1">{grouped.duplicates.length}</Badge>
           </TabsTrigger>
         </TabsList>
@@ -165,7 +176,7 @@ export function TransactionFilterTabs({
         <TabsContent value="expenses" className="mt-4">
           <div className="flex items-center justify-between mb-4">
             <p className="text-sm text-muted-foreground">
-              Transações identificadas como despesas
+              O que conta como gasto do ciclo
             </p>
             <Button 
               variant="outline" 
@@ -185,15 +196,16 @@ export function TransactionFilterTabs({
           />
         </TabsContent>
 
-        <TabsContent value="excluded" className="mt-4">
+        <TabsContent value="entries" className="mt-4">
           <p className="text-sm text-muted-foreground mb-4">
-            Transações excluídas automaticamente (investimentos, receitas, operações governamentais)
+            Renda e aportes. Não contam como gasto: servem para mostrar quanto entrou e quanto sobrou.
           </p>
-          
+
           <div className="border rounded-lg overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12"><span className="sr-only">Importar</span></TableHead>
                   <TableHead>Tipo</TableHead>
                   <TableHead>Data</TableHead>
                   <TableHead>Descrição</TableHead>
@@ -201,15 +213,22 @@ export function TransactionFilterTabs({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {grouped.excluded.length === 0 ? (
+                {grouped.entries.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                      Nenhuma transação excluída automaticamente
+                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                      Nenhuma entrada neste arquivo
                     </TableCell>
                   </TableRow>
                 ) : (
-                  grouped.excluded.map((tx, idx) => (
-                    <TableRow key={idx} className="bg-muted/30">
+                  grouped.entries.map((tx) => (
+                    <TableRow key={tx.originalRow}>
+                      <TableCell>
+                        <Checkbox
+                          checked={tx.selected === true}
+                          onCheckedChange={() => handleSelectExpense(tx.originalRow!)}
+                          aria-label={`Importar ${tx.merchant}`}
+                        />
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           {getClassificationIcon(tx.classification || '')}
@@ -289,6 +308,36 @@ export function TransactionFilterTabs({
               </TableBody>
             </Table>
           </div>
+          {grouped.notImported.length > 0 && (
+            <div className="mt-6 space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Não entram na conta: pagamento de fatura (os gastos vêm da própria fatura), saldos e repasses.
+              </p>
+              <div className="border rounded-lg overflow-hidden">
+                <Table>
+                  <TableBody>
+                    {grouped.notImported.map((tx) => (
+                      <TableRow key={tx.originalRow} className="bg-muted/30">
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            {getClassificationIcon(tx.classification || '')}
+                            <span className="text-sm">{getClassificationLabel(tx.classification || '')}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          {format(parseISO(tx.date), 'dd/MM/yyyy', { locale: ptBR })}
+                        </TableCell>
+                        <TableCell>
+                          <p className="truncate max-w-[200px]">{tx.description}</p>
+                        </TableCell>
+                        <TableCell className="text-right font-mono">{formatBRL(tx.amount)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="duplicates" className="mt-4">
@@ -405,7 +454,14 @@ function TransactionTable({
                   </TableCell>
                   <TableCell>
                     <div className="max-w-[200px]">
-                      <p className="font-medium truncate">{tx.merchant}</p>
+                      <p className="font-medium truncate">
+                        {tx.merchant}
+                        {tx.installment && (
+                          <span className="ml-2 text-xs font-normal text-muted-foreground">
+                            parcela {tx.installment.number}/{tx.installment.total}
+                          </span>
+                        )}
+                      </p>
                       {tx.description !== tx.merchant && (
                         <p className="text-xs text-muted-foreground truncate">
                           {tx.description}

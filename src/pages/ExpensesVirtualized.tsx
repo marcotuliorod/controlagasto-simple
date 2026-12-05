@@ -227,29 +227,33 @@ export default function ExpensesVirtualized() {
                 return (
                   <Card
                     key={expense.id}
+                    // Altura medida de verdade: com o botão de 44 pt e nome longo a
+                    // linha passa dos 96 px estimados, e os cartões se sobrepunham.
+                    ref={rowVirtualizer.measureElement}
+                    data-index={virtualRow.index}
                     className="p-4 hover:shadow-lg transition-shadow absolute top-0 left-0 w-full"
                     style={{
                       transform: `translateY(${virtualRow.start}px)`,
                     }}
                     role="listitem"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-3">
                           <span className="text-2xl" role="img" aria-label={expense.categories?.name || "Categoria"}>
                             {expense.categories?.icon || "💰"}
                           </span>
-                          <div>
-                            <p className="font-semibold">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-semibold">
                               {expense.merchant || "Sem descrição"}
                             </p>
-                            <p className="text-sm text-muted-foreground">
+                            <p className="truncate text-sm text-muted-foreground">
                               {expense.categories?.name} •{" "}
                               {formatDateBR(expense.date)}
                               {expense.payment_method && ` • ${formatPaymentMethod(expense.payment_method)}`}
                             </p>
                             {expense.notes && (
-                              <p className="text-sm text-muted-foreground mt-1">
+                              <p className="mt-1 truncate text-sm text-muted-foreground">
                                 {expense.notes}
                               </p>
                             )}
@@ -257,11 +261,11 @@ export default function ExpensesVirtualized() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-4">
-                        <p className="text-xl font-bold text-primary">
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <p className="whitespace-nowrap text-[17px] font-semibold tabular-nums text-primary">
                           {formatBRL(Number(expense.amount))}
                         </p>
-                        <div className="flex gap-2">
+                        <div className="flex gap-1">
                           <Button
                             variant="ghost"
                             size="icon"

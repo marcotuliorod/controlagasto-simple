@@ -13,8 +13,11 @@ import { ImportSummary } from "@/components/import/ImportSummary";
 import { useImportTransactions, ClassifiedTransaction, ColumnMapping } from "@/hooks/useImportTransactions";
 import { useAccounts } from "@/hooks/useAccounts";
 import { ArrowLeft, FileSpreadsheet, Loader2 } from "lucide-react";
+import { selectedByDefault } from "@/lib/importSelection";
 
 const LAST_IMPORT_ACCOUNT_KEY = 'import-last-account-id';
+/** Valor do seletor para "criar/usar a conta do banco detectado no arquivo". */
+const AUTO_ACCOUNT = 'auto';
 // Simplified bank info from API (without patterns regex)
 interface DetectedBankInfo {
   name: string;
@@ -42,30 +45,27 @@ export default function ImportTransactions() {
   const [showTransferReview, setShowTransferReview] = useState(false);
 
   /*
-   * Conta de destino padrão. Antes era `accounts[0]` — por ordem de criação,
-   * a "Dinheiro" que o banco cria sozinho para todo usuário novo. Extrato e
-   * fatura nunca são da carteira, então o import ia parar na conta errada a
-   * menos que a pessoa reparasse no seletor. Ordem de preferência: a última
-   * conta usada aqui, a conta mais recente que não é carteira (a que a pessoa
-   * cadastrou no onboarding), e só então a primeira.
+   * Conta de destino padrão: a última usada aqui; sem ela, a conta do banco
+   * detectado no arquivo (criada na hora se ainda não existir). Antes caía na
+   * primeira conta, a "Dinheiro" que todo usuário novo ganha, e extrato nunca
+   * é da carteira.
    */
   useEffect(() => {
-    if (!accounts || accounts.length === 0 || accountId) return;
+    if (isLoadingAccounts || accountId) return;
     const lastUsed = localStorage.getItem(LAST_IMPORT_ACCOUNT_KEY);
     const remembered = accounts.find((a) => a.id === lastUsed);
-    const notWallet = [...accounts].reverse().find((a) => a.type !== 'wallet');
-    setAccountId((remembered ?? notWallet ?? accounts[0]).id);
-  }, [accounts, accountId]);
+    setAccountId(remembered?.id ?? AUTO_ACCOUNT);
+  }, [accounts, accountId, isLoadingAccounts]);
 
   useEffect(() => {
-    if (accountId) localStorage.setItem(LAST_IMPORT_ACCOUNT_KEY, accountId);
+    if (accountId && accountId !== AUTO_ACCOUNT) localStorage.setItem(LAST_IMPORT_ACCOUNT_KEY, accountId);
   }, [accountId]);
 
   const handleFileSelect = async (file: File) => {
     setSelectedFile(file);
 
     try {
-      const result = await processFile.mutateAsync({ file, accountId });
+      const result = await processFile.mutateAsync({ file });
 
       if (result.needsMapping) {
         setColumns(result.columns || []);
@@ -73,7 +73,7 @@ export default function ImportTransactions() {
         setAutoMapping(result.autoMapping || {});
         setStep('mapping');
       } else {
-        setTransactions(result.transactions.map(t => ({ ...t, selected: t.classification === 'expense' && !t.isDuplicate })));
+        setTransactions(result.transactions.map(t => ({ ...t, selected: selectedByDefault(t) })));
         setCategories(result.categories || []);
         setFileHash(result.fileHash || '');
         setDetectedBank(result.detectedBank || null);
@@ -96,10 +96,9 @@ export default function ImportTransactions() {
       const result = await processFile.mutateAsync({
         file: selectedFile!,
         mapping,
-        accountId
       });
 
-      setTransactions(result.transactions.map(t => ({ ...t, selected: t.classification === 'expense' && !t.isDuplicate })));
+      setTransactions(result.transactions.map(t => ({ ...t, selected: selectedByDefault(t) })));
       setCategories(result.categories || []);
       setFileHash(result.fileHash || '');
       setDetectedBank(result.detectedBank || null);
@@ -128,9 +127,10 @@ export default function ImportTransactions() {
   const handleImport = async () => {
     if (!selectedFile) return;
 
-    const result = await importTransactions.mutateAsync({
+    await importTransactions.mutateAsync({
       transactions,
-      accountId,
+      accountId: accountId === AUTO_ACCOUNT ? '' : accountId,
+      detectedBank,
       fileHash,
       fileName: selectedFile.name,
       fileType: getFileType(selectedFile) || 'csv'
@@ -183,6 +183,7 @@ export default function ImportTransactions() {
                   <SelectValue placeholder="Selecione uma conta..." />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={AUTO_ACCOUNT}>🏦 Pelo banco do arquivo</SelectItem>
                   {accounts.map(acc => (
                     <SelectItem key={acc.id} value={acc.id}>
                       {acc.icon} {acc.name}

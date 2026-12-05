@@ -88,3 +88,12 @@ Deno.test("suggestCategory: sem regra nem histórico fica sem categoria", () => 
   const s = suggestCategory("XPTO LTDA", "Xpto Ltda", categorias, {});
   assertEquals(s, { id: null, name: "Sem categoria", confidence: "low" });
 });
+
+Deno.test("classifyTransaction: pagamento de fatura não é gasto nem renda", () => {
+  assertEquals(classifyTransaction("Pagamento de fatura", "debit"), "card_payment");
+  assertEquals(classifyTransaction("PGTO FATURA CARTAO", "debit"), "card_payment");
+  assertEquals(classifyTransaction("PAG FAT CARTAO ITAU", "debit"), "card_payment");
+  assertEquals(classifyTransaction("Pagamento recebido", "credit"), "card_payment");
+  // Boleto comum continua gasto.
+  assertEquals(classifyTransaction("Pagamento de boleto efetuado", "debit"), "expense");
+});
