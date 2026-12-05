@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -51,7 +52,7 @@ export default function ExpensesVirtualized() {
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Não autenticado");
 
       const { data, error } = await supabase
@@ -68,7 +69,7 @@ export default function ExpensesVirtualized() {
   const { data: expenses = [], isLoading } = useQuery({
     queryKey: ["expenses", searchQuery, selectedCategory, selectedPayment, dateFrom, dateTo, advancedFilters],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Não autenticado");
 
       let query = supabase

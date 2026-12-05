@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
 
 interface ExpenseExport {
@@ -10,7 +9,14 @@ interface ExpenseExport {
   notes?: string;
 }
 
-export function exportToXLSX(expenses: ExpenseExport[], filename: string = 'despesas') {
+/**
+ * Async de propósito: o `xlsx` (~570 kB sem gzip) só é baixado quando alguém
+ * clica em exportar. Antes ele vinha estático e inflava o chunk de Relatórios
+ * de ~80 kB para ~320 kB, cobrado de todo mundo que só queria ver o gráfico.
+ */
+export async function exportToXLSX(expenses: ExpenseExport[], filename: string = 'despesas') {
+  const XLSX = await import('xlsx');
+
   // Format data for Excel
   const formattedData = expenses.map(expense => ({
     'Data': format(new Date(expense.date), 'dd/MM/yyyy'),

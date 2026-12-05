@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { AIError } from "./errors.ts";
+import { retryAfterMsFrom429 } from "../providers/gemini.ts";
 
 describe("AIError.fromHttpStatus", () => {
   it("trata 429 como transitório e re-tentável", () => {
@@ -71,3 +72,42 @@ describe("mensagem pública", () => {
     expect(error.publicMessage).not.toContain("gemini");
   });
 });
+
+describe("retryAfterMsFrom429", () => {
+  it("lê o RetryInfo.retryDelay do Gemini", () => {
+    const body = JSON.stringify({
+      error: {
+        code: 429,
+        details: [{ "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "37s" }],
+      },
+    });
+    expect(retryAfterMsFrom429(body)).toBe(37_000);
+  });
+
+  it("trata cota por dia como espera de um dia, mesmo com retryDelay curto", () => {
+    const body = JSON.stringify({
+      error: {
+        details: [
+          {
+            "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+            violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier" }],
+          },
+          { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "12s" },
+        ],
+      },
+    });
+    expect(retryAfterMsFrom429(body)).toBe(24 * 60 * 60 * 1000);
+  });
+
+  it("cai no header Retry-After e, sem pista, em undefined", () => {
+    expect(retryAfterMsFrom429("", new Headers({ "retry-after": "3" }))).toBe(3_000);
+    expect(retryAfterMsFrom429("corpo qualquer")).toBeUndefined();
+  });
+
+  it("vira rate_limited com retryAfterMs", () => {
+    const error = AIError.fromHttpStatus(429, "x", 37_000);
+    expect(error.kind).toBe("rate_limited");
+    expect(error.retryAfterMs).toBe(37_000);
+  });
+});
+

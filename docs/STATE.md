@@ -7,6 +7,40 @@ Desacoplamento da plataforma Lovable (objetivo 1.1), fases 0-6 concluídas no br
 
 Antes disso, `.planning/ROADMAP.md` Fases 1-4 (onboarding etc.) já estavam completas.
 
+## Performance — frontend, banco, edge functions e IA (05/12/2026)
+
+Análise feita com build + rollup-visualizer, Performance Advisor do Supabase,
+`pg_stat_statements` e `function_edge_logs`. O banco é pequeno (2 usuários,
+78 despesas), então o que pesa hoje é rede e IA, não SQL.
+
+- **Relatórios**: o `xlsx` vinha estático; agora é `import()` no clique de
+  exportar. Chunk da rota caiu de 106 kB para 11,5 kB gzip, e o xlsx saiu do
+  precache do service worker (2,64 MB → 2,22 MB).
+- **`getUser()` em cascata**: 41 chamadas a `supabase.auth.getUser()` (GET em
+  `/auth/v1/user` cada) antes das consultas. Trocadas por `getSessionUser()`
+  (`src/lib/sessionUser.ts`, lê a sessão local). O RLS segue validando o JWT.
+- **Vercel**: `/assets/*` com `immutable` de 1 ano; o rewrite do SPA não
+  devolve mais `index.html` para chunk inexistente, e `vite:preloadError`
+  recarrega a aba uma vez depois de deploy.
+- **Banco** (`20261205010000_performance_rls_indices_cron.sql`): 60 políticas
+  com `(select auth.uid())`, 8 índices de FK, 2 índices duplicados removidos em
+  `monthly_goals`, e o cron de exportações só acorda a function se houver
+  exportação vencida (antes: 24 cold starts/dia de 2–10 s para "0 exports").
+- **IA** (`services/ai`): orçamento total por requisição (`withRetryBudget`),
+  429 de cota diária não é mais re-tentado (lê `RetryInfo`/`QuotaFailure` do
+  Gemini), insights sem raciocínio e com cache em memória por usuário+números
+  (6 h; fallback 2 min). O `useInsights` não re-tenta mais (era 2×3×2 = até
+  12 chamadas ao modelo por carregamento com 429).
+- **Edge**: `generate-insights` faz as 4 leituras em paralelo; timeouts de
+  chat (60 s) e insights (40 s) alinhados ao teto do serviço.
+
+**Pendente fora do repo:** a parte de `services/ai` só vale depois de
+reimplantar o serviço na VPS (só pelo MacBook do Marco).
+
+**Visto e não tratado:** `generate-insights` usa mês calendário, não o ciclo de
+cobrança; `process-scheduled-exports` chama `export-data` com service role, sem
+contexto de usuário — a exportação agendada não sairia por usuário.
+
 ## Importação Nubank lida por regra (21/08/2026)
 
 O usuário tentou importar um extrato de conta e uma fatura de cartão do Nubank

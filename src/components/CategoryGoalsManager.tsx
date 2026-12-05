@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Trash2, Plus, Target, Check, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { useCurrentMonthCategoryGoals, useUpsertCategoryGoal, useDeleteCategoryGoal } from "@/hooks/useCategoryGoals";
 import { formatCurrencyBR, parseCurrencyBR } from "@/lib/currencyUtils";
 import { toast } from "sonner";
@@ -36,7 +37,7 @@ export default function CategoryGoalsManager() {
   const { data: allCategories = [], isLoading: categoriesLoading } = useQuery({
     queryKey: ["categories"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Usuário não autenticado");
 
       const { data, error } = await supabase
