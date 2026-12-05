@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 import { messageFromInvokeError } from "@/lib/functionErrors";
 
 export interface ChatConversation {
@@ -67,7 +67,6 @@ const CHAT_TIMEOUT_MS = 150_000;
 
 export const useSendMessage = () => {
   const queryClient = useQueryClient();
-  const { toast } = useToast();
 
   return useMutation({
     mutationFn: async ({
@@ -112,18 +111,13 @@ export const useSendMessage = () => {
       });
     },
     onError: (error: Error) => {
-      toast({
-        title: "Erro ao enviar mensagem",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast.error("Erro ao enviar mensagem", { description: error.message });
     },
   });
 };
 
 export const useDeleteConversation = () => {
   const queryClient = useQueryClient();
-  const { toast } = useToast();
 
   return useMutation({
     mutationFn: async (conversationId: string) => {
@@ -136,17 +130,10 @@ export const useDeleteConversation = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["chat-conversations"] });
-      toast({
-        title: "Conversa excluída",
-        description: "A conversa foi excluída com sucesso.",
-      });
+      toast.success("Conversa excluída", { description: "A conversa foi excluída com sucesso." });
     },
     onError: (error: Error) => {
-      toast({
-        title: "Erro ao excluir conversa",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast.error("Erro ao excluir conversa", { description: error.message });
     },
   });
 };

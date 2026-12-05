@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertTriangle, CheckCircle2, HelpCircle, Banknote, TrendingUp, Building2, ArrowRightLeft } from "lucide-react";
-import { formatCurrencyBR } from "@/lib/currencyUtils";
+import { formatBRL } from "@/lib/currencyUtils";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { ClassifiedTransaction } from "@/hooks/useImportTransactions";
@@ -114,7 +114,7 @@ export function TransactionFilterTabs({
             Despesas selecionadas
           </div>
           <div className="text-xs text-muted-foreground mt-1">
-            {formatCurrencyBR(totalAmount)}
+            {formatBRL(totalAmount)}
           </div>
         </div>
 
@@ -223,7 +223,7 @@ export function TransactionFilterTabs({
                         <p className="truncate max-w-[200px]">{tx.description}</p>
                       </TableCell>
                       <TableCell className="text-right font-mono">
-                        {formatCurrencyBR(tx.amount)}
+                        {formatBRL(tx.amount)}
                       </TableCell>
                     </TableRow>
                   ))
@@ -275,7 +275,7 @@ export function TransactionFilterTabs({
                         </p>
                       </TableCell>
                       <TableCell className="text-right font-mono">
-                        {formatCurrencyBR(tx.amount)}
+                        {formatBRL(tx.amount)}
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-warning">
@@ -323,7 +323,7 @@ export function TransactionFilterTabs({
                         <p className="font-medium">{tx.merchant}</p>
                       </TableCell>
                       <TableCell className="text-right font-mono">
-                        {formatCurrencyBR(tx.amount)}
+                        {formatBRL(tx.amount)}
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1 text-destructive">
@@ -414,7 +414,7 @@ function TransactionTable({
                     </div>
                   </TableCell>
                   <TableCell className="text-right font-mono whitespace-nowrap">
-                    {formatCurrencyBR(tx.amount)}
+                    {formatBRL(tx.amount)}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">

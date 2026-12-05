@@ -53,6 +53,19 @@ export function formatCurrencyBR(value: number): string {
 }
 
 /**
+ * Formata um valor para exibição com símbolo: "R$ 1.234,56".
+ *
+ * É o formatador de tela do app. Antes cada página montava o seu
+ * (`R$ ${v.toFixed(2)}`, `toLocaleString`, `Intl` com `style: currency`), e
+ * metade delas mostrava ponto decimal em vez de vírgula ("R$ 1234.56").
+ * Aceita string/null porque o Postgres devolve `numeric` assim às vezes.
+ */
+export function formatBRL(value: number | string | null | undefined): string {
+  const n = Number(value ?? 0);
+  return `R$ ${formatCurrencyBR(Number.isFinite(n) ? n : 0)}`;
+}
+
+/**
  * Generates an array of future month strings in YYYY-MM format
  * @param startMonth - Starting month in YYYY-MM format (default: current month)
  * @param count - Number of months to generate (default: 1)

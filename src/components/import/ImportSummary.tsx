@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { CheckCircle2, AlertTriangle, FileText, ArrowLeft, Upload, Loader2 } from "lucide-react";
-import { formatCurrencyBR } from "@/lib/currencyUtils";
+import { formatBRL } from "@/lib/currencyUtils";
 import type { ParsedTransaction } from "@/hooks/useImportTransactions";
 
 interface ImportSummaryProps {
@@ -92,7 +92,7 @@ export function ImportSummary({
           </div>
           <div className="bg-success/10 dark:bg-success/[0.14] rounded-lg p-4 text-center">
             <p className="text-3xl font-bold text-success">
-              {formatCurrencyBR(stats.totalAmount)}
+              {formatBRL(stats.totalAmount)}
             </p>
             <p className="text-sm text-muted-foreground">Valor total</p>
           </div>
@@ -115,7 +115,7 @@ export function ImportSummary({
                     <span className="font-medium">{cat.name}</span>
                     <span className="text-xs text-muted-foreground">({cat.count})</span>
                   </div>
-                  <span className="font-mono text-sm">{formatCurrencyBR(cat.total)}</span>
+                  <span className="font-mono text-sm">{formatBRL(cat.total)}</span>
                 </div>
               ))}
               {stats.byCategory.length > 6 && (

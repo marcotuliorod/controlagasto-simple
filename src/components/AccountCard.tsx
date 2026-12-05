@@ -2,6 +2,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Edit, Trash2 } from "lucide-react";
 import { AccountWithBalance } from "@/hooks/useAccounts";
+import { formatBRL } from "@/lib/currencyUtils";
+import { accountTypeLabel } from "@/lib/accountTypes";
 
 interface AccountCardProps {
   account: AccountWithBalance;
@@ -9,23 +11,7 @@ interface AccountCardProps {
   onDelete: (id: string) => void;
 }
 
-const accountTypeLabels: Record<string, string> = {
-  wallet: "Carteira",
-  checking: "Conta Corrente",
-  savings: "Poupança",
-  credit_card: "Cartão de Crédito",
-  debit_card: "Cartão de Débito",
-  investment: "Investimento",
-};
-
 export const AccountCard = ({ account, onEdit, onDelete }: AccountCardProps) => {
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: "BRL",
-    }).format(value);
-  };
-
   return (
     <Card className="p-4 hover:shadow-lg transition-shadow">
       <div className="flex items-start justify-between">
@@ -40,19 +26,19 @@ export const AccountCard = ({ account, onEdit, onDelete }: AccountCardProps) => 
           <div className="flex-1 min-w-0">
             <h3 className="font-semibold text-lg truncate">{account.name}</h3>
             <p className="text-sm text-muted-foreground">
-              {accountTypeLabels[account.type]}
+              {accountTypeLabel(account.type)}
               {account.last4 && ` •••• ${account.last4}`}
             </p>
             
             <div className="mt-3 space-y-1">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Saldo inicial:</span>
-                <span>{formatCurrency(account.initial_balance)}</span>
+                <span>{formatBRL(account.initial_balance)}</span>
               </div>
               <div className="flex justify-between text-sm font-semibold">
                 <span>Saldo atual:</span>
                 <span className={account.current_balance < 0 ? "text-destructive" : "text-primary"}>
-                  {formatCurrency(account.current_balance)}
+                  {formatBRL(account.current_balance)}
                 </span>
               </div>
             </div>

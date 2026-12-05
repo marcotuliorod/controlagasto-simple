@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrencyBR } from "@/lib/currencyUtils";
+import { formatBRL } from "@/lib/currencyUtils";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Check, X, ArrowRightLeft } from "lucide-react";
@@ -142,7 +142,7 @@ export function TransferReviewDialog({
                           {format(parseISO(tx.date), "dd 'de' MMM, yyyy", { locale: ptBR })}
                         </span>
                         <span className="font-mono font-semibold">
-                          {formatCurrencyBR(tx.amount)}
+                          {formatBRL(tx.amount)}
                         </span>
                       </div>
                     </div>

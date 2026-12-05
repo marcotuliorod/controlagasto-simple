@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/command";
 import { supabase } from "@/integrations/supabase/client";
 import { Search, DollarSign, Tag, CreditCard, Target } from "lucide-react";
-import { formatCurrencyBR } from "@/lib/currencyUtils";
+import { formatBRL } from "@/lib/currencyUtils";
 import { Account } from "@/hooks/useAccounts";
 
 interface SearchExpense {
@@ -90,7 +90,7 @@ export const GlobalSearch = () => {
             >
               <DollarSign className="mr-2 h-4 w-4" />
               <span className="flex-1">
-                {expense.merchant} - {formatCurrencyBR(expense.amount)}
+                {expense.merchant} - {formatBRL(expense.amount)}
               </span>
               <span className="text-xs text-muted-foreground">
                 {expense.categories?.icon} {expense.categories?.name}

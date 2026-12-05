@@ -4,14 +4,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, ArrowLeft, TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { formatCurrencyBR } from "@/lib/currencyUtils";
-import { format, startOfMonth, endOfMonth } from "date-fns";
+import { formatBRL } from "@/lib/currencyUtils";
+import { accountTypeLabel } from "@/lib/accountTypes";
+import { useBillingCycle } from "@/hooks/useBillingCycle";
+import { format, parseISO, subDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from "recharts";
 
 export default function AccountDashboard() {
   const { accountId } = useParams();
   const navigate = useNavigate();
+  const { getCurrentCycle } = useBillingCycle();
 
   const { data: account, isLoading: accountLoading } = useQuery({
     queryKey: ["account", accountId],
@@ -52,7 +55,9 @@ export default function AccountDashboard() {
 
       const monthlyMap = new Map<string, number>();
       data.forEach((exp) => {
-        const month = format(new Date(exp.date), "MMM", { locale: ptBR });
+        // parseISO: `new Date("2026-03-01")` é meia-noite UTC, que no Brasil
+        // ainda é dia 28/02 e jogava o gasto no mês anterior.
+        const month = format(parseISO(exp.date), "MMM", { locale: ptBR });
         monthlyMap.set(month, (monthlyMap.get(month) || 0) + Number(exp.amount));
       });
 
@@ -89,14 +94,12 @@ export default function AccountDashboard() {
     );
   }
 
-  const currentMonth = new Date();
-  const monthStart = startOfMonth(currentMonth);
-  const monthEnd = endOfMonth(currentMonth);
-
-  const thisMonthExpenses = expenses.filter((exp) => {
-    const expDate = new Date(exp.date);
-    return expDate >= monthStart && expDate <= monthEnd;
-  });
+  // Ciclo de faturamento do usuário, como no resto do app — não o mês civil.
+  // `end` é exclusivo e as datas são YYYY-MM-DD, então comparar string basta.
+  const cycle = getCurrentCycle();
+  const thisMonthExpenses = expenses.filter(
+    (exp) => exp.date >= cycle.start && exp.date < cycle.end,
+  );
 
   const thisMonthTotal = thisMonthExpenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
   const totalExpenses = expenses.reduce((sum, exp) => sum + Number(exp.amount), 0);
@@ -126,9 +129,7 @@ export default function AccountDashboard() {
             <div>
               <h1 className="text-3xl font-bold">{account.name}</h1>
               <p className="text-muted-foreground">
-                {account.type === "checking" ? "Conta Corrente" : 
-                 account.type === "savings" ? "Poupança" : 
-                 account.type === "wallet" ? "Carteira" : "Outro"}
+                {accountTypeLabel(account.type)}
               </p>
             </div>
           </div>
@@ -141,20 +142,20 @@ export default function AccountDashboard() {
               <Wallet className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrencyBR(currentBalance)}</div>
+              <div className="text-2xl font-bold">{formatBRL(currentBalance)}</div>
               <p className="text-xs text-muted-foreground">
-                Saldo inicial: {formatCurrencyBR(account.initial_balance || 0)}
+                Saldo inicial: {formatBRL(account.initial_balance || 0)}
               </p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Despesas Este Mês</CardTitle>
+              <CardTitle className="text-sm font-medium">Despesas Neste Ciclo</CardTitle>
               <TrendingDown className="h-4 w-4 text-destructive" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-destructive">{formatCurrencyBR(thisMonthTotal)}</div>
+              <div className="text-2xl font-bold text-destructive">{formatBRL(thisMonthTotal)}</div>
               <p className="text-xs text-muted-foreground">
                 {thisMonthExpenses.length} despesa{thisMonthExpenses.length !== 1 ? "s" : ""}
               </p>
@@ -167,7 +168,7 @@ export default function AccountDashboard() {
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrencyBR(totalExpenses)}</div>
+              <div className="text-2xl font-bold">{formatBRL(totalExpenses)}</div>
               <p className="text-xs text-muted-foreground">
                 {expenses.length} despesa{expenses.length !== 1 ? "s" : ""} no total
               </p>
@@ -187,7 +188,7 @@ export default function AccountDashboard() {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="month" />
                   <YAxis />
-                  <Tooltip formatter={(value) => formatCurrencyBR(Number(value))} />
+                  <Tooltip formatter={(value) => formatBRL(Number(value))} />
                   <Line type="monotone" dataKey="total" stroke="hsl(var(--primary))" strokeWidth={2} />
                 </LineChart>
               </ResponsiveContainer>
@@ -196,8 +197,8 @@ export default function AccountDashboard() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Categorias Este Mês</CardTitle>
-              <CardDescription>Distribuição por categoria em {format(currentMonth, "MMMM", { locale: ptBR })}</CardDescription>
+              <CardTitle>Categorias Neste Ciclo</CardTitle>
+              <CardDescription>Distribuição por categoria de {format(parseISO(cycle.start), "dd/MM")} a {format(subDays(parseISO(cycle.end), 1), "dd/MM")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ResponsiveContainer width="100%" height={300}>
@@ -205,7 +206,7 @@ export default function AccountDashboard() {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="name" />
                   <YAxis />
-                  <Tooltip formatter={(value) => formatCurrencyBR(Number(value))} />
+                  <Tooltip formatter={(value) => formatBRL(Number(value))} />
                   <Bar dataKey="total" fill="hsl(var(--primary))" />
                 </BarChart>
               </ResponsiveContainer>
@@ -232,7 +233,7 @@ export default function AccountDashboard() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="font-bold text-destructive">{formatCurrencyBR(expense.amount)}</p>
+                    <p className="font-bold text-destructive">{formatBRL(expense.amount)}</p>
                   </div>
                 </div>
               ))}
