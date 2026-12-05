@@ -11,6 +11,12 @@ updates:
       time: "08:00"
       timezone: America/Sao_Paulo
     open-pull-requests-limit: 5
+    # Major entra por decisão, num PR próprio com teste, não por PR automático.
+    # Correção de segurança continua chegando (security updates ignoram isto
+    # só quando a correção exige major; aí o alerta fica no painel).
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-e-patch:
         update-types: [minor, patch]
@@ -23,6 +29,12 @@ updates:
       time: "08:00"
       timezone: America/Sao_Paulo
     open-pull-requests-limit: 3
+    # Major entra por decisão, num PR próprio com teste, não por PR automático.
+    # Correção de segurança continua chegando (security updates ignoram isto
+    # só quando a correção exige major; aí o alerta fica no painel).
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-e-patch:
         update-types: [minor, patch]

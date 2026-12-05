@@ -26,7 +26,9 @@ describe('PWA Configuration', () => {
     expect(fs.existsSync(icon512Path)).toBe(true);
   });
 
-  it('should have vite-plugin-pwa installed', () => {
-    expect(pkg.dependencies).toHaveProperty('vite-plugin-pwa');
+  it('should have vite-plugin-pwa as a build-time dependency', () => {
+    // Só roda no build (gera o service worker); não vai para o bundle.
+    expect(pkg.devDependencies).toHaveProperty('vite-plugin-pwa');
+    expect(pkg.dependencies ?? {}).not.toHaveProperty('vite-plugin-pwa');
   });
 });

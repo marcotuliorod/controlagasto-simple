@@ -58,6 +58,28 @@ jobs:
 
   # Orçamento de bundle (ADR 0006, docs/perf/README.md). Limites em
   # scripts/bundle-budget.json; a tabela por tela sai no resumo do job.
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+
+    # Vulnerabilidade high/critical em dependência que vai para produção
+    # (frontend e serviço de IA) barra o PR. Ferramentas de dev ficam de fora:
+    # rodam só na máquina de quem builda. Ver docs/seguranca.md.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: npm audit (frontend)
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: npm audit (services/ai)
+        working-directory: services/ai
+        run: npm audit --omit=dev --audit-level=high
+
   bundle-budget:
     name: Bundle Budget
     runs-on: ubuntu-latest
