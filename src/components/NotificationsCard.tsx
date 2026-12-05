@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Bell, TrendingUp, TrendingDown, AlertTriangle, X } from "lucide-react";
+import { Bell, TrendingUp, TrendingDown, AlertTriangle, Target, X } from "lucide-react";
 import { useNotifications, useMarkAsRead } from "@/hooks/useNotifications";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
@@ -19,7 +19,9 @@ export function NotificationsCard() {
     }
   };
 
-  const unreadNotifications = notifications?.filter((n) => !n.read) || [];
+  const KNOWN_TYPES = ["category_variation", "GOAL_80", "GOAL_100"];
+  const unreadNotifications =
+    notifications?.filter((n) => !n.read && KNOWN_TYPES.includes(n.type)) || [];
 
   if (isLoading) {
     return (
@@ -61,6 +63,41 @@ export function NotificationsCard() {
           const payload = notification.payload;
           const isIncrease = payload.type === "increase";
           const isNew = payload.type === "new_category";
+
+          // Alerta de meta do ciclo (notify-goal-threshold): 80% ou 100% do limite.
+          if (notification.type === "GOAL_80" || notification.type === "GOAL_100") {
+            const exceeded = notification.type === "GOAL_100";
+            return (
+              <div
+                key={notification.id}
+                className={`flex items-start gap-3 p-3 rounded-lg border ${
+                  exceeded ? "bg-destructive/10 border-destructive/20" : "bg-warning/10 border-warning/20"
+                }`}
+              >
+                <div className="flex-shrink-0 mt-0.5">
+                  <Target className={`w-5 h-5 ${exceeded ? "text-destructive" : "text-warning"}`} />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium mb-1">
+                    {exceeded ? "Você passou do limite do ciclo" : "Você está perto do limite do ciclo"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatBRL(Number(payload.spent))} de {formatBRL(Number(payload.limit))} (
+                    {Number(payload.percentage)}%)
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleMarkAsRead(notification.id)}
+                  className="flex-shrink-0"
+                  aria-label="Marcar alerta como lido"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            );
+          }
 
           return (
             <div

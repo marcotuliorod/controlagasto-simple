@@ -4,8 +4,8 @@ import { waitForPageLoad } from './fixtures/test-data';
 /**
  * Isolamento das funções SECURITY DEFINER chamáveis por RPC.
  *
- * Até dez/2026, `sum_expenses_in_month`, `calculate_financial_health_score` e
- * `get_billing_period` aceitavam o `p_user_id` de qualquer pessoa, inclusive
+ * Até dez/2026, `calculate_financial_health_score` e `get_billing_period`
+ * (e a já removida `sum_expenses_in_month`) aceitavam o `p_user_id` de qualquer pessoa, inclusive
  * sem login: bastava a chave pública (que vai no bundle) e o UUID da vítima.
  * O RLS não cobre esse caminho, porque SECURITY DEFINER roda como o dono.
  * A migration 20261205200000 fechou; este spec impede a volta.
@@ -48,7 +48,6 @@ test.describe('RPC: isolamento por usuário', () => {
     const hoje = new Date().toISOString().slice(0, 10);
 
     const chamadas: Array<[string, unknown]> = [
-      ['sum_expenses_in_month', { p_user_id: userId, p_month: mes }],
       ['calculate_financial_health_score', { p_user_id: userId, p_month: mes }],
       ['get_billing_period', { p_user_id: userId, p_reference_date: hoje }],
       ['get_unlock_progress', {}],
@@ -70,10 +69,6 @@ test.describe('RPC: isolamento por usuário', () => {
 
     const ciclo = await rpc(page, 'get_billing_period', { p_user_id: OUTRO_USUARIO, p_reference_date: hoje }, token);
     expect(ciclo.ok()).toBe(false);
-
-    // Só o servidor (service role) soma gasto por RPC; o cliente lê `expenses` via RLS.
-    const soma = await rpc(page, 'sum_expenses_in_month', { p_user_id: OUTRO_USUARIO, p_month: mes }, token);
-    expect(soma.ok()).toBe(false);
   });
 
   test('usuário logado continua lendo o próprio dado', async ({ page }) => {

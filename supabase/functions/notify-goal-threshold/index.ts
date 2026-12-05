@@ -1,7 +1,18 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.7.1";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 
 import { corsHeaders } from '../_shared/cors.ts';
+import {
+  billingPeriodFor,
+  todayInSaoPaulo,
+} from '../_shared/billingPeriod.ts';
+import { goalAlert } from '../_shared/goalAlert.ts';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -9,179 +20,126 @@ serve(async (req) => {
   }
 
   try {
-    // Security: Require CRON_SECRET for authentication
-    const authHeader = req.headers.get('X-Cron-Secret');
+    // Disparada só pelo pg_cron: não há usuário para autenticar, a prova é o
+    // segredo compartilhado. Sem segredo configurado, falha fechada.
     const cronSecret = Deno.env.get('CRON_SECRET');
-    
-    // CRITICAL: Fail if CRON_SECRET is not configured or header doesn't match
     if (!cronSecret) {
       console.error('CRON_SECRET environment variable is not configured');
-      return new Response(
-        JSON.stringify({ error: 'Server configuration error' }), 
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return json({ error: 'Erro de configuração do servidor' }, 500);
     }
-    
-    if (!authHeader || authHeader !== cronSecret) {
+    if (req.headers.get('X-Cron-Secret') !== cronSecret) {
       console.error('Unauthorized access attempt to notify-goal-threshold');
-      return new Response(
-        JSON.stringify({ error: 'Unauthorized' }), 
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return json({ error: 'Não autorizado' }, 401);
     }
 
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const today = todayInSaoPaulo();
 
-    // Mês corrente (YYYY-MM)
-    const now = new Date();
-    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    // Todo mundo que pode ter meta: a do ciclo (`monthly_goals`) ou, na falta
+    // dela, a do perfil — a mesma regra do Dashboard.
+    const { data: profiles, error: profilesError } = await supabase
+      .from('profiles')
+      .select('id, billing_cycle_day, monthly_goal');
+    if (profilesError) throw profilesError;
 
-    console.log(`Verificando alertas de 80% para o mês: ${currentMonth}`);
-
-    // Buscar todas as metas do mês corrente
-    const { data: goals, error: goalsError } = await supabase
-      .from('monthly_goals')
-      .select('user_id, total_limit, month')
-      .eq('month', currentMonth);
-
-    if (goalsError) {
-      console.error("Erro ao buscar metas:", goalsError);
-      throw goalsError;
-    }
-
-    if (!goals || goals.length === 0) {
-      console.log("Nenhuma meta encontrada para o mês atual");
-      return new Response(
-        JSON.stringify({ message: "Nenhuma meta para processar", processed: 0 }),
-        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
+    let goalsChecked = 0;
     let notificationsCreated = 0;
+    let pushesSent = 0;
 
-    // Processar cada usuário
-    for (const goal of goals) {
+    for (const profile of profiles ?? []) {
       try {
-        // Somar despesas do mês usando a função SQL
-        const { data: sumData, error: sumError } = await supabase
-          .rpc('sum_expenses_in_month', {
-            p_user_id: goal.user_id,
-            p_month: currentMonth
-          });
+        // Ciclo de faturamento DESTE usuário, não mês civil.
+        const cycle = billingPeriodFor(profile.billing_cycle_day, today);
 
-        if (sumError) {
-          console.error(`Erro ao somar despesas do usuário ${goal.user_id}:`, sumError);
+        const { data: goal } = await supabase
+          .from('monthly_goals')
+          .select('total_limit')
+          .eq('user_id', profile.id)
+          .eq('month', cycle.label)
+          .maybeSingle();
+
+        const limit = Number(goal?.total_limit ?? profile.monthly_goal ?? 0);
+        if (!(limit > 0)) continue;
+        goalsChecked++;
+
+        const { data: expenses, error: expensesError } = await supabase
+          .from('expenses')
+          .select('amount')
+          .eq('user_id', profile.id)
+          .gte('date', cycle.start)
+          .lt('date', cycle.end);
+        if (expensesError) throw expensesError;
+
+        const spent = (expenses ?? []).reduce((sum, e) => sum + Number(e.amount), 0);
+        const alert = goalAlert(spent, limit);
+        if (!alert) continue;
+
+        // O índice único (user_id, type, ref_month) faz cada limiar avisar uma
+        // vez por ciclo: a segunda tentativa volta 23505 e não gera push.
+        const { error: notifError } = await supabase.from('notifications').insert({
+          user_id: profile.id,
+          type: alert.type,
+          ref_month: cycle.label,
+          payload: {
+            month: cycle.label,
+            cycle_start: cycle.start,
+            cycle_end: cycle.end,
+            limit,
+            spent,
+            percentage: alert.percentage,
+            title: alert.title,
+            body: alert.body,
+          },
+          read: false,
+        });
+
+        if (notifError?.code === '23505') continue;
+        if (notifError) {
+          console.error(`Erro ao criar notificação para ${profile.id}:`, notifError);
           continue;
         }
+        notificationsCreated++;
 
-        const spent = parseFloat(sumData?.[0]?.sum || '0');
-        const limit = parseFloat(goal.total_limit);
-        const ratio = limit > 0 ? spent / limit : 0;
-
-        console.log(`Usuário ${goal.user_id}: gastou R$ ${spent} de R$ ${limit} (${(ratio * 100).toFixed(1)}%)`);
-
-        // Determinar tipo de notificação baseado na porcentagem
-        let notifType = '';
-        let notifTitle = '';
-        let notifBody = '';
-        let shouldNotify = false;
-
-        if (ratio >= 1.0) {
-          // 100% ou mais - Meta atingida/ultrapassada
-          notifType = 'GOAL_100';
-          notifTitle = '🎯 Meta Atingida!';
-          notifBody = `Você atingiu 100% do seu limite mensal! Total gasto: R$ ${spent.toFixed(2)} de R$ ${limit.toFixed(2)}`;
-          shouldNotify = true;
-        } else if (ratio >= 0.8) {
-          // 80% - Alerta de proximidade
-          notifType = 'GOAL_80';
-          notifTitle = '⚠️ Alerta de Meta';
-          notifBody = `Você atingiu ${Math.round(ratio * 100)}% do seu limite mensal (R$ ${spent.toFixed(2)} de R$ ${limit.toFixed(2)})`;
-          shouldNotify = true;
-        } else if (ratio < 0.8 && spent > 0) {
-          // Economia - Gastou menos de 80%
-          const savedPercentage = Math.round((1 - ratio) * 100);
-          if (savedPercentage >= 20) {
-            notifType = 'GOAL_ECONOMY';
-            notifTitle = '💰 Parabéns!';
-            notifBody = `Você economizou ${savedPercentage}% do seu orçamento este mês! Continue assim!`;
-            shouldNotify = true;
-          }
-        }
-
-        // Se deve notificar, criar notificação
-        if (shouldNotify) {
-          const { error: notifError } = await supabase
-            .from('notifications')
-            .insert({
-              user_id: goal.user_id,
-              type: notifType,
-              ref_month: currentMonth,
-              payload: {
-                month: currentMonth,
-                limit: limit,
-                spent: spent,
-                ratio: ratio,
-                percentage: Math.round(ratio * 100)
-              },
-              read: false
-            });
-
-          // Ignorar erro de duplicata (constraint violation)
-          if (notifError && notifError.code !== '23505') {
-            console.error(`Erro ao criar notificação para ${goal.user_id}:`, notifError);
-          } else if (!notifError) {
-            notificationsCreated++;
-            console.log(`✅ Notificação ${notifType} criada para usuário ${goal.user_id}`);
-            
-            // Enviar push notification
-            try {
-              await supabase.functions.invoke('send-push-notification', {
-                body: {
-                  userId: goal.user_id,
-                  title: notifTitle,
-                  body: notifBody,
-                  url: '/',
-                  tag: `goal-${notifType}-${currentMonth}`,
-                  icon: '/icon-192.png',
-                  badge: '/icon-192.png',
-                  requireInteraction: ratio >= 0.8, // Apenas alertas críticos requerem interação
-                }
-              });
-              console.log(`📱 Push notification enviada para usuário ${goal.user_id}`);
-            } catch (pushError) {
-              console.error(`Erro ao enviar push para ${goal.user_id}:`, pushError);
-            }
-          } else {
-            console.log(`ℹ️ Notificação ${notifType} já existe para usuário ${goal.user_id}`);
-          }
+        // send-push-notification aceita o segredo do cron. O Authorization com
+        // a service key é só para passar no gate de JWT da plataforma.
+        const push = await fetch(`${supabaseUrl}/functions/v1/send-push-notification`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Cron-Secret': cronSecret,
+            Authorization: `Bearer ${supabaseServiceKey}`,
+          },
+          body: JSON.stringify({
+            user_id: profile.id,
+            title: alert.title,
+            body: alert.body,
+            url: '/dashboard',
+            tag: `goal-${alert.type}-${cycle.label}`,
+            icon: '/icon-192.png',
+            badge: '/icon-192.png',
+            requireInteraction: alert.type === 'GOAL_100',
+          }),
+        });
+        if (push.ok) {
+          pushesSent++;
+        } else {
+          console.error(`Push para ${profile.id} respondeu ${push.status}: ${await push.text()}`);
         }
       } catch (userError) {
-        console.error(`Erro ao processar usuário ${goal.user_id}:`, userError);
-        continue;
+        console.error(`Erro ao processar usuário ${profile.id}:`, userError);
       }
     }
 
-    console.log(`Processo concluído. ${notificationsCreated} notificações criadas.`);
-
-    return new Response(
-      JSON.stringify({
-        message: "Processo concluído",
-        month: currentMonth,
-        goalsChecked: goals.length,
-        notificationsCreated
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    console.log(
+      `Metas conferidas: ${goalsChecked}; notificações: ${notificationsCreated}; pushes: ${pushesSent}`,
     );
-
+    return json({ message: 'Processo concluído', goalsChecked, notificationsCreated, pushesSent });
   } catch (error: unknown) {
-    console.error("Erro no processamento:", error);
-    const message = error instanceof Error ? error.message : String(error);
-    return new Response(
-      JSON.stringify({ error: message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
+    console.error('Erro no processamento:', error);
+    return json({ error: error instanceof Error ? error.message : String(error) }, 500);
   }
 });

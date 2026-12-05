@@ -87,6 +87,7 @@ o formulário manual, o FAB, o drawer rápido e o OCR de cupom foram removidos.
 - Hook: `useBillingCycle()` provides `getCurrentCycle()`, `getDateCycle(date)`, `getCycleRange(months)`
 - All reports, budgets, and goals respect billing cycles via `get_billing_period()` RPC function
 - Database function: `get_billing_period(user_id, reference_date)` returns `{start_date, end_date}`
+- Edge functions: `_shared/billingPeriod.ts` (`billingPeriodFor`, `previousBillingPeriod`, `todayInSaoPaulo`) — mesma regra, sem ida ao banco. Nunca `new Date().getMonth()` numa function
 - **When querying expenses by period, ALWAYS use billing cycle dates, not calendar months**
 
 Example:
@@ -203,12 +204,12 @@ const onSubmit = profileForm.handleSubmit(async (values) => {
 - `delete-account` - Full user data purge
 - `send-push-notification` - Web push delivery
 - `get-vapid-public-key` - VAPID key for push subscriptions
-- `notify-goal-threshold` - Budget alerts when spending exceeds goals
+- `notify-goal-threshold` - Alerta de meta do ciclo (80% e 100% do limite), in-app + push; cron diário
 - `process-recurring-expenses` - Auto-generate recurring transactions
 - `process-scheduled-exports` - Execute scheduled data exports
 - `export-data` - Generate Excel exports
 - `export-pdf` - Generate PDF reports
-- `check-category-variations` - Alerta de variação por categoria entre o ciclo atual e o anterior
+- `check-category-variations` - Alerta de categoria que já passou em 20% o ciclo anterior; cron diário
 
 **Calling Edge Functions:**
 ```typescript
@@ -237,7 +238,7 @@ if (error || !user) {
 ```
 **Do this before any paid/expensive work** (AI API calls, etc.). O bug histórico que motivou a regra: `process-receipt` só checava se o header era não-vazio e nunca olhava `error`/`!user`, deixando chamador sem autenticação queimar crédito de OCR. Aquela função não existe mais, mas a regra vale para toda function que chame IA — hoje `process-import-file`, `chat-assistant` e `generate-insights`.
 
-**Cron-triggered functions** (`notify-goal-threshold`, `process-recurring-expenses`, `process-scheduled-exports`) use a different, correct pattern instead — no end user to authenticate, so they compare an `X-Cron-Secret` header against `Deno.env.get('CRON_SECRET')`.
+**Cron-triggered functions** (`notify-goal-threshold`, `check-category-variations`, `process-recurring-expenses`, `process-scheduled-exports`) use a different, correct pattern instead — no end user to authenticate, so they compare an `X-Cron-Secret` header against `Deno.env.get('CRON_SECRET')`.
 
 #### 5. AI Service (`services/ai`)
 
@@ -341,8 +342,11 @@ continua sem rede de proteção E2E.
 **Category Goals:**
 - Monthly budget limits per category
 - Stored in `category_goals` with `month` and `limit`
-- Checked via edge function on expense creation
-- Push notification sent when threshold exceeded
+- Alertas não rodam na criação da despesa: `notify-goal-threshold` e
+  `check-category-variations` são disparadas por pg_cron uma vez por dia
+  (12:00 UTC), só se entrou despesa nas últimas 25 h. Um aviso por limiar
+  (80%, 100%) e por categoria a cada ciclo — índices únicos em `notifications`
+- Regra dos limiares e da variação: `_shared/goalAlert.ts` (testes Deno ao lado)
 
 **Financial Health Score:**
 - Calculated monthly via `calculate_financial_health_score()` RPC

@@ -44,17 +44,3 @@ export const useMarkAsRead = () => {
     },
   });
 };
-
-export const useTriggerVariationCheck = () => {
-  return useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke(
-        "check-category-variations",
-        { body: {} }
-      );
-
-      if (error) throw error;
-      return data;
-    },
-  });
-};

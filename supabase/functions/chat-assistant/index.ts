@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 import { AIServiceError, bearerToken, callAIService } from '../_shared/aiService.ts';
 
 import { corsHeaders } from '../_shared/cors.ts';
+import { billingPeriodFor, todayInSaoPaulo } from '../_shared/billingPeriod.ts';
 
 interface ChatExpense {
   amount: number;
@@ -69,24 +70,33 @@ serve(async (req) => {
     }
 
     // Get user context
-    const [profileResult, expensesResult, goalsResult, scoreResult] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', user.id).single(),
+    const profileResult = await supabase.from('profiles').select('*').eq('id', user.id).single();
+    // Ciclo de faturamento do usuário, não mês civil: o total que o assistente
+    // cita tem de bater com o do Dashboard.
+    const cycle = billingPeriodFor(profileResult.data?.billing_cycle_day, todayInSaoPaulo());
+    const calendarMonth = todayInSaoPaulo().slice(0, 7);
+
+    const [expensesResult, goalsResult, scoreResult] = await Promise.all([
+      // Sem `limit`: o total e as categorias saem de TODAS as despesas do
+      // ciclo. Antes vinham só as 10 mais recentes e o "total gasto" informado
+      // ao modelo era a soma delas.
       supabase.from('expenses')
-        .select('*, categories(name)')
+        .select('amount, merchant, date, categories(name)')
         .eq('user_id', user.id)
-        .gte('date', new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0])
-        .order('date', { ascending: false })
-        .limit(10),
+        .gte('date', cycle.start)
+        .lt('date', cycle.end)
+        .order('date', { ascending: false }),
       supabase.from('monthly_goals')
-        .select('*')
+        .select('total_limit')
         .eq('user_id', user.id)
-        .eq('month', `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`)
-        .single(),
+        .eq('month', cycle.label)
+        .maybeSingle(),
+      // O score de saúde ainda é gravado por mês civil.
       supabase.from('financial_health_scores')
         .select('*')
         .eq('user_id', user.id)
-        .eq('month', `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`)
-        .single()
+        .eq('month', calendarMonth)
+        .maybeSingle()
     ]);
 
     const profile = profileResult.data;

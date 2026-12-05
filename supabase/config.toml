@@ -66,7 +66,7 @@ inspector_port = 8083
 # -----------------------------------------------------------------------------
 # Edge Functions
 #
-# verify_jwt = false nas 3 disparadas por cron e na de chave VAPID: não há
+# verify_jwt = false nas 4 disparadas por cron e na de chave VAPID: não há
 # usuário final para autenticar, então elas usam X-Cron-Secret / checagem
 # própria em vez do gate da plataforma.
 # -----------------------------------------------------------------------------
@@ -87,7 +87,7 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.check-category-variations]
-verify_jwt = true
+verify_jwt = false
 
 [functions.send-push-notification]
 verify_jwt = true
