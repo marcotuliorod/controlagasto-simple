@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   cardBillNotice,
+  lastDayOfCycle,
+  neighborCycles,
   categoryShares,
   commitmentPercent,
   isEmptyCycle,
@@ -74,3 +76,21 @@ describe("regras do Raio-X", () => {
     expect(shares.map((c) => c.share)).toEqual([75, 25]);
   });
 });
+
+describe("navegação entre ciclos", () => {
+  it("ciclo do dia 10: anterior pela véspera do início, próximo pelo fim", () => {
+    const ciclo = { start_date: "2026-03-10", end_date: "2026-04-10" };
+    expect(neighborCycles(ciclo, "2026-12-05")).toEqual({ previous: "2026-03-09", next: "2026-04-10" });
+    expect(lastDayOfCycle(ciclo)).toBe("2026-04-09");
+  });
+
+  it("virada de ano e de mês curto", () => {
+    expect(neighborCycles({ start_date: "2026-01-01", end_date: "2026-02-01" }, "2026-12-05").previous).toBe("2025-12-31");
+    expect(lastDayOfCycle({ end_date: "2028-03-01" })).toBe("2028-02-29");
+  });
+
+  it("não oferece ciclo que ainda não começou", () => {
+    expect(neighborCycles({ start_date: "2026-12-01", end_date: "2027-01-01" }, "2026-12-05").next).toBeNull();
+  });
+});
+

@@ -15,6 +15,8 @@ export interface CycleCategory {
 
 export interface CycleSummary {
   start_date: string;
+  /** Conta filtrada no Raio-X; null é todas. */
+  account_id: string | null;
   end_date: string;
   total_spent: number;
   expense_count: number;
@@ -37,6 +39,7 @@ export function normalizeCycleSummary(raw: Record<string, unknown>): CycleSummar
   const categories = Array.isArray(raw.by_category) ? raw.by_category : [];
   return {
     start_date: String(raw.start_date),
+    account_id: (raw.account_id as string) ?? null,
     end_date: String(raw.end_date),
     total_spent: n(raw.total_spent),
     expense_count: n(raw.expense_count),
@@ -105,4 +108,29 @@ export function categoryShares(s: CycleSummary): Array<CycleCategory & { share: 
   const gross = s.by_category.reduce((sum, c) => sum + c.total, 0);
   if (gross <= 0) return [];
   return s.by_category.map((c) => ({ ...c, share: Math.round((c.total / gross) * 100) }));
+}
+
+/** Dia anterior a uma data `YYYY-MM-DD`, sem passar por fuso. */
+function dayBefore(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+}
+
+/**
+ * Datas de referência dos ciclos vizinhos. O fim do ciclo é exclusivo (é o
+ * início do próximo), então ele mesmo serve de referência para o próximo, e
+ * a véspera do início cai no anterior. Quem decide os limites é o banco
+ * (`get_billing_period`), com o dia de ciclo da pessoa.
+ */
+export function neighborCycles(summary: Pick<CycleSummary, "start_date" | "end_date">, today: string) {
+  return {
+    previous: dayBefore(summary.start_date),
+    // Ciclo que ainda não começou não tem o que mostrar.
+    next: summary.end_date <= today ? summary.end_date : null,
+  };
+}
+
+/** Último dia do ciclo, para filtros inclusivos (a lista de gastos usa `lte`). */
+export function lastDayOfCycle(summary: Pick<CycleSummary, "end_date">): string {
+  return dayBefore(summary.end_date);
 }

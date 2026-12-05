@@ -1186,7 +1186,7 @@ export type Database = {
         }[]
       }
       get_cycle_summary: {
-        Args: { p_reference_date?: string }
+        Args: { p_account_id?: string; p_reference_date?: string }
         Returns: Json
       }
       get_unlock_progress: { Args: never; Returns: Json }

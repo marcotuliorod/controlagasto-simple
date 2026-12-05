@@ -53,6 +53,7 @@ test.describe('RPC: isolamento por usuário', () => {
       ['get_unlock_progress', {}],
       ['upsert_monthly_goals', { p_user_id: userId, p_months: [mes], p_limit: 1 }],
       ['get_cycle_summary', { p_reference_date: hoje }],
+      ['get_cycle_summary', { p_reference_date: hoje, p_account_id: OUTRO_USUARIO }],
     ];
     for (const [fn, body] of chamadas) {
       const resposta = await rpc(page, fn, body);
@@ -70,6 +71,14 @@ test.describe('RPC: isolamento por usuário', () => {
 
     const ciclo = await rpc(page, 'get_billing_period', { p_user_id: OUTRO_USUARIO, p_reference_date: hoje }, token);
     expect(ciclo.ok()).toBe(false);
+
+    // SECURITY INVOKER: a conta de outra pessoa passa pela RLS e não devolve nada.
+    const resumo = await rpc(page, 'get_cycle_summary', { p_reference_date: hoje, p_account_id: OUTRO_USUARIO }, token);
+    expect(resumo.ok()).toBe(true);
+    const corpo = await resumo.json();
+    expect(Number(corpo.total_spent)).toBe(0);
+    expect(Number(corpo.income)).toBe(0);
+    expect(corpo.by_category).toEqual([]);
   });
 
   test('usuário logado continua lendo o próprio dado', async ({ page }) => {
