@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from "react";
+import React, { Suspense, lazy, useEffect } from "react";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -11,6 +11,8 @@ import InstallPWA from "./components/InstallPWA";
 import { PWAInstallProvider } from "./providers/PWAInstallProvider";
 import { ScreenReaderAnnouncer } from "./components/ScreenReaderAnnouncer";
 import { useAutoTheme } from "./hooks/useAutoTheme";
+import { supabase } from "@/integrations/supabase/client";
+import { clearPrivateDataOnSignOut } from "@/lib/privateDataCleanup";
 
 // Lazy load pages for code splitting
 const Index = lazy(() => import("./pages/Index"));
@@ -59,6 +61,12 @@ const AutoThemeSync = () => {
 };
 
 const App = () => {
+  // Ao sair, nada da conta anterior pode ficar na memória nem no aparelho.
+  useEffect(() => {
+    const { data } = clearPrivateDataOnSignOut(supabase.auth, queryClient);
+    return () => data.subscription.unsubscribe();
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem>

@@ -78,9 +78,11 @@ npm run preview
 #### Application → Cache Storage
 Após navegar no app, verificar caches:
 - `workbox-precache-v2` - Assets estáticos
-- `supabase-api-cache` - Chamadas à API
 - `images-cache` - Imagens
 - `navigations` - Páginas navegadas
+
+Não deve existir `supabase-api-cache` nem `supabase-storage-cache`: resposta
+da API é dado financeiro do usuário e não fica no aparelho (ver `public/sw.js`).
 
 ### 3. Lighthouse PWA Audit
 

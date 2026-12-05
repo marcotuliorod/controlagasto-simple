@@ -121,6 +121,12 @@ export async function authenticate(
     throw new UnauthorizedError(`JWT inválido: ${(error as Error).message}`);
   }
 
+  // Só token de usuário logado. A anon key e a service_role também são JWTs
+  // assinados pela mesma chave; nenhuma delas representa uma pessoa.
+  if (payload["role"] !== "authenticated") {
+    throw new UnauthorizedError(`role '${String(payload["role"])}' não é de usuário logado`);
+  }
+
   const sub = payload["sub"];
   if (typeof sub !== "string" || !sub) {
     throw new UnauthorizedError("claim 'sub' ausente no token");

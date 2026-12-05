@@ -5,6 +5,8 @@
  */
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
+import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod";
 import type { Config } from "../config.ts";
 import { AIError } from "../shared/errors.ts";
@@ -14,11 +16,28 @@ import { createFinancialInsights } from "../domain/FinancialInsights.ts";
 import { createFinancialAssistant } from "../domain/FinancialAssistant.ts";
 import type { InsightsResult } from "../domain/FinancialInsights.ts";
 import { TTLCache } from "../shared/ttlCache.ts";
+import {
+  DEFAULT_RATE_LIMITS,
+  RateLimiter,
+  type RateLimitedRoute,
+  type RateLimitRule,
+} from "../shared/rateLimit.ts";
 
 /** 10MB em base64 ≈ 7.5MB de arquivo — teto do PDF de extrato aceito. */
 const MAX_BASE64_LENGTH = 10 * 1024 * 1024;
 /** Extrato em texto puro: generoso, mas evita prompt sem limite. */
 const MAX_TEXT_LENGTH = 500_000;
+/**
+ * Teto do corpo HTTP, checado ANTES do JSON.parse. O zod só limita depois de
+ * o corpo inteiro estar em memória; sem isto, um JWT válido bastava para
+ * mandar centenas de MB. Folga sobre o maior payload legítimo (PDF base64).
+ */
+const MAX_BODY_BYTES = MAX_BASE64_LENGTH + 1024 * 1024;
+/** Mesmo teto que chat-assistant aplica antes de chamar o serviço. */
+const MAX_QUESTION_LENGTH = 4_000;
+const MAX_HISTORY_ITEMS = 20;
+const MAX_LIST_ITEMS = 100;
+const shortText = z.string().max(200);
 
 /** Aceita o PDF ou o texto já extraído localmente (caminho da Fase 4). */
 const statementSchema = z.union([
@@ -30,7 +49,7 @@ const statementSchema = z.union([
 ]);
 
 const insightsSchema = z.object({
-  currentMonth: z.string().min(1),
+  currentMonth: shortText.min(1),
   currentTotal: z.number(),
   previousTotal: z.number(),
   monthVariation: z.number(),
@@ -38,25 +57,34 @@ const insightsSchema = z.object({
   goalProgress: z.number(),
   totalExpenses: z.number(),
   topCategories: z
-    .array(z.object({ name: z.string(), icon: z.string().optional(), total: z.number() }))
+    .array(z.object({ name: shortText, icon: shortText.optional(), total: z.number() }))
+    .max(MAX_LIST_ITEMS)
     .default([]),
   categoryGoals: z
-    .array(z.object({ category: z.string(), spent: z.number(), limit: z.number() }))
+    .array(z.object({ category: shortText, spent: z.number(), limit: z.number() }))
+    .max(MAX_LIST_ITEMS)
     .default([]),
 });
 
 const chatSchema = z.object({
-  question: z.string().min(1),
-  userName: z.string().optional(),
+  question: z.string().min(1).max(MAX_QUESTION_LENGTH),
+  userName: shortText.optional(),
   history: z
-    .array(z.object({ role: z.enum(["user", "assistant"]), content: z.string() }))
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().max(MAX_QUESTION_LENGTH * 2),
+      }),
+    )
+    .max(MAX_HISTORY_ITEMS)
     .optional(),
   context: z.object({
     totalSpent: z.number(),
     monthlyGoal: z.number(),
     percentageUsed: z.number(),
     topCategories: z
-      .array(z.object({ name: z.string(), amount: z.number(), percentage: z.number() }))
+      .array(z.object({ name: shortText, amount: z.number(), percentage: z.number() }))
+      .max(MAX_LIST_ITEMS)
       .default([]),
     healthScore: z
       .object({
@@ -70,11 +98,12 @@ const chatSchema = z.object({
     recentExpenses: z
       .array(
         z.object({
-          merchant: z.string().nullable(),
+          merchant: shortText.nullable(),
           amount: z.number(),
-          category: z.string().nullable(),
+          category: shortText.nullable(),
         }),
       )
+      .max(MAX_LIST_ITEMS)
       .default([]),
   }),
 });
@@ -94,12 +123,53 @@ function stripDataUrlPrefix(data: string): string {
   return match?.[1] ?? data;
 }
 
-export function createApp(config: Config) {
+export interface AppOptions {
+  /** Substitui os tetos por rota (testes). */
+  rateLimits?: Partial<Record<RateLimitedRoute, RateLimitRule>>;
+}
+
+class RateLimitedError extends Error {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super("rate limited");
+    this.retryAfterSeconds = retryAfterSeconds;
+    this.name = "RateLimitedError";
+  }
+}
+
+export function createApp(config: Config, options: AppOptions = {}) {
   const app = new Hono();
   const transactions = createTransactionClassification(config.provider);
   const insights = createFinancialInsights(config.provider);
   const assistant = createFinancialAssistant(config.provider);
   const insightsCache = new TTLCache<InsightsResult>(INSIGHTS_CACHE_MAX_ENTRIES);
+  const limiters = Object.fromEntries(
+    (Object.keys(DEFAULT_RATE_LIMITS) as RateLimitedRoute[]).map((route) => [
+      route,
+      new RateLimiter(options.rateLimits?.[route] ?? DEFAULT_RATE_LIMITS[route]),
+    ]),
+  ) as Record<RateLimitedRoute, RateLimiter>;
+
+  /** Autentica e consome uma chamada da cota do usuário naquela rota. */
+  const authorize = async (route: RateLimitedRoute, header: string | undefined) => {
+    const user = await authenticate(header, config.jwtKeys);
+    const decision = limiters[route].check(user.id);
+    if (!decision.allowed) {
+      console.warn(JSON.stringify({ event: "rate_limited", route, userId: user.id }));
+      throw new RateLimitedError(decision.retryAfterSeconds);
+    }
+    return user;
+  };
+
+  // API JSON: nenhuma página é servida, então CSP fechada e sem frame.
+  app.use(
+    "*",
+    secureHeaders({
+      contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+      crossOriginResourcePolicy: "same-site",
+    }),
+  );
 
   app.use(
     "*",
@@ -110,11 +180,19 @@ export function createApp(config: Config) {
     }),
   );
 
+  app.use(
+    "/v1/*",
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) => c.json({ error: "Arquivo grande demais." }, 413),
+    }),
+  );
+
   // Sem auth: usado por health check de orquestrador. Não expõe nada sensível.
   app.get("/health", (c) => c.json({ status: "ok", provider: config.provider.name }));
 
   app.post("/v1/statement", async (c) => {
-    const user = await authenticate(c.req.header("Authorization"), config.jwtKeys);
+    const user = await authorize("statement", c.req.header("Authorization"));
 
     const parsed = statementSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Requisição inválida." }, 400);
@@ -143,7 +221,7 @@ export function createApp(config: Config) {
   });
 
   app.post("/v1/insights", async (c) => {
-    const user = await authenticate(c.req.header("Authorization"), config.jwtKeys);
+    const user = await authorize("insights", c.req.header("Authorization"));
 
     const parsed = insightsSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Requisição inválida." }, 400);
@@ -174,7 +252,7 @@ export function createApp(config: Config) {
   });
 
   app.post("/v1/chat", async (c) => {
-    const user = await authenticate(c.req.header("Authorization"), config.jwtKeys);
+    const user = await authorize("chat", c.req.header("Authorization"));
 
     const parsed = chatSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Requisição inválida." }, 400);
@@ -197,6 +275,11 @@ export function createApp(config: Config) {
       // Detalhe fica no log; o cliente recebe só "não autorizado".
       console.warn(JSON.stringify({ event: "unauthorized", detail: error.message }));
       return c.json({ error: "Não autorizado." }, 401);
+    }
+
+    if (error instanceof RateLimitedError) {
+      c.header("Retry-After", String(error.retryAfterSeconds));
+      return c.json({ error: "Muitas solicitações em pouco tempo. Tente de novo mais tarde." }, 429);
     }
 
     if (error instanceof AIError) {
