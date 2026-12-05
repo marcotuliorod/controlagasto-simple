@@ -12,10 +12,16 @@
 export class TTLCache<V> {
   private readonly entries = new Map<string, { value: V; expiresAt: number }>();
 
-  constructor(
-    private readonly maxEntries: number,
-    private readonly now: () => number = Date.now,
-  ) {}
+  // Campos declarados à mão, sem "parameter properties" (`private readonly`
+  // no construtor): o Node 24 roda o TypeScript só removendo os tipos, e essa
+  // sintaxe gera código. Com ela o container não subia em produção.
+  private readonly maxEntries: number;
+  private readonly now: () => number;
+
+  constructor(maxEntries: number, now: () => number = Date.now) {
+    this.maxEntries = maxEntries;
+    this.now = now;
+  }
 
   get(key: string): V | undefined {
     const entry = this.entries.get(key);

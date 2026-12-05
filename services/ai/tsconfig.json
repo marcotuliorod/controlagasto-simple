@@ -13,7 +13,12 @@
 
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true
+    "noImplicitOverride": true,
+
+    // O container roda src/ direto no Node 24, que só remove tipos. Esta opção
+    // faz o typecheck recusar sintaxe que precisa de transformação (enum,
+    // namespace, parameter properties), em vez de descobrir isso no deploy.
+    "erasableSyntaxOnly": true
   },
   "include": ["src/**/*.ts"]
 }
