@@ -38,10 +38,22 @@ Dono: gestão de segurança do projeto (tarefa "Cuidar da segurança do projeto"
 - Sessão em `localStorage` (padrão do supabase-js): a CSP é a defesa contra XSS.
 
 **Dependências**
-- Dependabot semanal (`.github/dependabot.yml`), raiz e `services/ai`.
+- Dependabot semanal (`.github/dependabot.yml`), raiz e `services/ai`, só
+  minor/patch; major entra por decisão, em PR próprio.
+- Job "Dependency Audit" no CI: `npm audit --omit=dev --audit-level=high` na
+  raiz e em `services/ai` barra o PR.
+- Plugins de build (vite, vite-plugin-pwa, workbox-build) ficam em
+  devDependencies: o alerta deles (ex.: glob, serialize-javascript dentro do
+  workbox-build) não vai para o navegador.
+- Se `npm audit fix` falhar com "reading 'edgesOut'" (bug do npm 10 com este
+  lockfile), use `npx npm@11 audit fix` e confira com `npm ci` no npm 10.
 
 Ao trocar o Supabase de domínio (self-host, domínio próprio), atualize o
 `connect-src` da CSP em `vercel.json`, ou o app para de falar com a API.
+
+**GitHub** (desde 05/12): secret scanning, push protection, Dependabot alerts
+e security updates ligados; `main` protegida (4 checks obrigatórios, sem force
+push nem exclusão).
 
 ## Rotina
 
@@ -79,5 +91,3 @@ Ao trocar o Supabase de domínio (self-host, domínio próprio), atualize o
 - Faturamento do Gemini (no gratuito o Google pode usar o conteúdo enviado).
 - Regenerar a publishable key.
 - Backup do `.env` da VPS fora dela.
-- GitHub: ligar secret scanning, push protection e Dependabot security
-  updates (Settings → Code security), e proteger a branch `main`.
