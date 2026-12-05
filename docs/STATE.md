@@ -38,7 +38,9 @@ Antes disso, `.planning/ROADMAP.md` Fases 1-4 (onboarding etc.) já estavam comp
   ciclo. O hook `useTriggerVariationCheck`, sem consumidor, saiu.
 - Migration `20261205210000_alertas_por_ciclo.sql`: índices únicos de
   deduplicação, dois jobs diários (12:00 e 12:05 UTC, só se entrou despesa nas
-  últimas 25 h) e remoção de `sum_expenses_in_month`.
+  últimas 25 h). `sum_expenses_in_month` (sem uso) e o índice antigo
+  `idx_notifications_unique_goal_80` ficam para a migration de limpeza do
+  banco: remoção pede confirmação no Supabase.
 - `NotificationsCard` passou a mostrar os alertas de meta; antes só conhecia o
   payload de variação.
 

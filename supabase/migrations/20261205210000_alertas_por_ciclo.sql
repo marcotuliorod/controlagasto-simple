@@ -7,8 +7,9 @@
 -- por dia, e usam o ciclo de faturamento de cada usuário.
 
 -- 1. Um aviso por limiar por ciclo ------------------------------------------
--- O índice antigo cobria só GOAL_80; GOAL_100 podia repetir a cada execução.
-DROP INDEX IF EXISTS public.idx_notifications_unique_goal_80;
+-- O índice antigo (idx_notifications_unique_goal_80) cobria só GOAL_80;
+-- GOAL_100 podia repetir a cada execução. Ele fica, redundante e inofensivo;
+-- sai junto com `sum_expenses_in_month` na limpeza de banco.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_unique_goal_alert
   ON public.notifications (user_id, type, ref_month)
   WHERE type IN ('GOAL_80', 'GOAL_100');
@@ -18,12 +19,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_notifications_unique_category_variation
   ON public.notifications (user_id, ref_month, (payload ->> 'category_id'))
   WHERE type = 'category_variation';
 
--- 2. Função morta -----------------------------------------------------------
--- `sum_expenses_in_month` somava por mês civil e só `notify-goal-threshold` a
--- usava; a function agora soma pelo ciclo, direto em `expenses`.
-DROP FUNCTION IF EXISTS public.sum_expenses_in_month(uuid, text);
-
--- 3. Jobs diários -----------------------------------------------------------
+-- 2. Jobs diários -----------------------------------------------------------
 -- 12:00 UTC = 9h em Brasília. Só acordam a function se entrou despesa nas
 -- últimas 25 h: sem gasto novo nenhum limiar muda, e cada chamada à toa é um
 -- cold start (mesma guarda do job de exportações em 20261205010000).
