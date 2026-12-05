@@ -61,6 +61,11 @@ export async function callAIService<T>(
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  // Uma linha por chamada ao serviço (orçamentos em docs/perf/README.md).
+  // Só rota, status e tempo: nada do corpo.
+  const startedAt = performance.now();
+  const logPerf = (status: number) =>
+    console.log(JSON.stringify({ evt: "perf", fn: "ai-service", path, status, total_ms: Math.round(performance.now() - startedAt) }));
 
   let response: Response;
   try {
@@ -74,6 +79,7 @@ export async function callAIService<T>(
       signal: controller.signal,
     });
   } catch (error) {
+    logPerf(controller.signal.aborted ? 504 : 502);
     if (controller.signal.aborted) {
       throw new AIServiceError(504, "O processamento demorou mais que o esperado. Tente novamente.");
     }
@@ -85,6 +91,8 @@ export async function callAIService<T>(
   } finally {
     clearTimeout(timer);
   }
+
+  logPerf(response.status);
 
   if (!response.ok) {
     // Ler como texto, não como JSON: quando o serviço quebra de verdade, o

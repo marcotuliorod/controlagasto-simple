@@ -170,3 +170,18 @@ Não migra Supabase, não altera o frontend, não troca `AI_PROVIDER` (continua
 Gemini), não modifica `services/ai/Dockerfile` — só muda onde o container
 roda. Também não mexe no Traefik/`openclaw` já provisionados pela Hostinger
 — só adiciona um novo serviço que o Traefik existente passa a descobrir.
+
+## Saúde e monitor (ADR 0003)
+
+- O container tem `HEALTHCHECK` no `services/ai/Dockerfile` (`/health` a cada
+  30 s); `docker ps` mostra `healthy`/`unhealthy`. O Docker **não** reinicia
+  container `unhealthy` sozinho: se ficar assim, `docker compose up -d --build`.
+- `docker-compose.yml` limita memória (`mem_limit: 512m`) e roda o log do
+  Docker (3 arquivos de 10 MB).
+- Monitor externo: `.github/workflows/monitor.yml` chama o `/health` público e
+  o health do Supabase a cada 15 min. Duas falhas seguidas abrem a issue
+  "Monitor: produção fora do ar" (P0, `area:arquitetura`); a volta ao normal
+  fecha a issue. Precisa dos secrets `MONITOR_AI_HEALTH_URL`,
+  `MONITOR_SUPABASE_URL` e `MONITOR_SUPABASE_KEY` no repositório.
+- Latência: cada chamada das edge functions ao serviço grava uma linha
+  `{"evt":"perf","fn":"ai-service",...}` no log da function.

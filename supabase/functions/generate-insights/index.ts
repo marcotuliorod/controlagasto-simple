@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 import { AIServiceError, bearerToken, callAIService } from '../_shared/aiService.ts';
 
 import { corsHeaders } from '../_shared/cors.ts';
+import { withTiming } from '../_shared/timing.ts';
 import {
   billingPeriodFor,
   describePeriod,
@@ -10,7 +11,7 @@ import {
   todayInSaoPaulo,
 } from '../_shared/billingPeriod.ts';
 
-serve(async (req) => {
+serve(withTiming('generate-insights', async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -152,8 +153,6 @@ serve(async (req) => {
       totalExpenses: currentExpenses?.length || 0
     };
 
-    console.log('📈 Context:', JSON.stringify(context, null, 2));
-
     // A geração roda no serviço de IA (services/ai). Ele já valida e limita
     // os insights e mantém o fallback determinístico local caso o modelo
     // falhe — o mesmo comportamento que existia aqui, só que testado.
@@ -206,4 +205,4 @@ serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
-});
+}));

@@ -145,7 +145,6 @@ há header `Origin` em jogo. O CORS só importaria se o frontend chamasse direto
 | Rota | Auth | Descrição |
 |---|---|---|
 | `GET /health` | não | Health check para orquestrador |
-| `POST /v1/receipt` | Bearer JWT | Extrai dados de cupom fiscal (imagem ou PDF) |
 | `POST /v1/statement` | Bearer JWT | Extrai transações de extrato/fatura |
 | `POST /v1/insights` | Bearer JWT | Gera insights sobre os gastos do mês |
 | `POST /v1/chat` | Bearer JWT | Assistente financeiro conversacional |
@@ -153,7 +152,18 @@ há header `Origin` em jogo. O CORS só importaria se o frontend chamasse direto
 Todas validam o JWT **antes** de qualquer chamada paga, com teste garantindo
 que o provedor não é acionado sem token.
 
-- `/v1/receipt` e `/v1/statement` recebem `{ mimeType, data }`, com `data` em
+Proteções de abuso (`src/http/app.ts`, `src/shared/rateLimit.ts`):
+
+- Só token de usuário logado (`role = authenticated`). A anon key e a
+  `service_role` são JWTs válidos, mas não representam uma pessoa: 401.
+- Teto por usuário, em janela de 1 h: 20 extratos, 30 insights, 60 mensagens
+  de chat. Acima disso, 429 com `Retry-After`. O contador é em memória porque
+  o serviço roda numa instância só.
+- Corpo HTTP limitado a ~11 MB antes do `JSON.parse` (413), e teto de tamanho
+  em toda string e lista dos schemas.
+- Cabeçalhos de segurança em toda resposta (`secureHeaders` do Hono).
+
+- `/v1/statement` recebe `{ mimeType, data }`, com `data` em
   base64 puro ou data URL.
 - `/v1/statement` aceita também `{ text }` — texto já extraído localmente, que
   passa por redação de PII antes de sair. É o caminho que a Fase 4 tornará

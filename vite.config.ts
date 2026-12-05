@@ -108,6 +108,10 @@ export default defineConfig(() => ({
       }
     })
   ].filter(Boolean),
+  build: {
+    // Lido por scripts/check-bundle.mjs (orçamento de bundle no CI).
+    manifest: true,
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
