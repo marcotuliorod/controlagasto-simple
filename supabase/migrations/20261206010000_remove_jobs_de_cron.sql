@@ -8,20 +8,20 @@
 
 DO $$
 DECLARE
-  job text;
+  nome text;
 BEGIN
   IF to_regnamespace('cron') IS NULL THEN
     RETURN;
   END IF;
 
-  FOREACH job IN ARRAY ARRAY[
+  FOREACH nome IN ARRAY ARRAY[
     'process-recurring-expenses-daily',
     'process-scheduled-exports-hourly',
     'notify-goal-threshold-daily',
     'check-category-variations-daily'
   ] LOOP
-    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = job) THEN
-      PERFORM cron.unschedule(job);
+    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = nome) THEN
+      PERFORM cron.unschedule(nome);
     END IF;
   END LOOP;
 END
