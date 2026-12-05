@@ -30,8 +30,11 @@ têm tráfego real; revisão com os primeiros 30 dias de beta.
 | Precache do service worker | 84 arquivos, 2,0 MB |
 | Banco | 27 tabelas, 81 índices (20 sem uso) |
 
-O check de bundle entra com a linha de base como teto e desce para 130 KB
-quando as telas da versão enxuta estiverem no ar.
+Depois da #94 (05/12/2026): JS inicial 89,6 KB gzip, sem cliente Supabase
+nem Tooltip na entrada; maior tela logada (Dashboard,
+com o layout) 214 KB. Teto do CI: entrada 100 KB, tela 220 KB. O cliente
+Supabase continua trazendo realtime-js e storage-js (o pacote não permite
+tirar); ele só carrega nas telas que precisam.
 
 ## Relatórios
 
@@ -40,8 +43,7 @@ Resumos mensais ficam em `docs/perf/AAAA-MM.md`.
 ## Como medir
 
 - **Bundle:** `npm run build && npm run check:bundle`. Limites em
-  `scripts/bundle-budget.json` (hoje o teto é a linha de base, para não
-  piorar; desce para a meta com a issue #94). O job "Bundle Budget" do CI
+  `scripts/bundle-budget.json` (entrada 100 KB, tela 220 KB). O job "Bundle Budget" do CI
   falha acima deles e escreve a tabela por tela no resumo do job.
 - **Functions:** cada chamada grava uma linha
   `{"evt":"perf","fn":...,"status":...,"total_ms":...}` no log

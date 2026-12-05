@@ -426,8 +426,12 @@ Configured in `tsconfig.json` and `vite.config.ts`.
 - Paginate with `.range(start, end)` for large datasets
 
 **Bundle Size:**
-- Target: <350KB gzipped
-- Current: ~320KB gzipped
+- Teto no CI (`npm run check:bundle`, `scripts/bundle-budget.json`): JS
+  inicial ≤ 100 KB gzip, cada tela (com o layout) ≤ 220 KB. Ver
+  `docs/perf/README.md`.
+- O JS inicial não importa o cliente Supabase: guardas, tema do perfil e
+  listener de logout carregam sob demanda. Não importe `supabase` em
+  `App.tsx` nem em nada que ele importe de forma estática.
 - Monitor with `ANALYZE=true npm run build`
 
 ### Common Development Tasks
