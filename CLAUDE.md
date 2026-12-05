@@ -316,16 +316,16 @@ continua sem rede de proteção E2E.
 
 **O que cada linha importada vira:**
 - A decisão acontece **na importação**, não depois: `process-import-file`
-  classifica cada linha (`expense`, `income`, `investment`, `transfer`,
-  `card_payment`, `government`, `ignore`).
+  classifica cada linha (`expense`, `income`, `yield`, `investment`,
+  `redemption`, `refund`, `transfer`, `card_payment`, `government`, `ignore`),
+  conforme o parecer financeiro https://claude.ai/artifact/KVDYUvsTeGKpNyYJ5nPVYr.
   - `expense` (e as transferências que o usuário confirmar no
     `TransferReviewDialog`) → `expenses`, com `installment_number/total`
-    quando a descrição traz a parcela.
-  - `income` e `investment` → `money_movements` (aba "Entradas"): é daí que
-    o app sabe quanto entrou e quanto sobrou. A tabela aceita também
-    `redemption` (resgate: nem renda nem gasto), `yield` (rendimento, conta
-    como renda) e `refund` (estorno sem compra de origem, abate o gasto),
-    conforme o parecer financeiro https://claude.ai/artifact/KVDYUvsTeGKpNyYJ5nPVYr.
+    quando a descrição traz a parcela. Aposta é gasto mesmo por Pix.
+  - `income`, `yield` (rendimento), `investment` (aporte: caixinha, RDB,
+    CDB), `redemption` (resgate: nem renda nem gasto) e `refund` (estorno ou
+    prêmio de aposta, abate o gasto) → `money_movements` com o mesmo `kind`
+    (aba "Entradas").
   - `card_payment` (pagamento de fatura) não é gravado: os gastos já vêm
     item a item da fatura. O resto também fica de fora.
   - Regra única de seleção: `src/lib/importSelection.ts`.

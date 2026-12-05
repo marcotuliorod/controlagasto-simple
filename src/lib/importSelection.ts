@@ -2,8 +2,9 @@
  * O que cada linha importada vira (PR 2 da redução de escopo).
  *
  * - `expense` (e transferência que a pessoa confirmou como gasto) → `expenses`.
- * - `income` e `investment` → `money_movements`, para o app saber quanto
- *   entrou e quanto foi guardado.
+ * - `income`, `yield`, `investment`, `redemption` e `refund` →
+ *   `money_movements`, para o app saber quanto entrou, quanto foi guardado ou
+ *   resgatado e quanto voltou de estorno (parecer financeiro de 05/12).
  * - Crédito na fatura do cartão é estorno, não renda (parecer financeiro):
  *   casado com a compra do mesmo arquivo, os dois se anulam e nenhum é
  *   gravado; sem compra de origem, vira `refund`, que abate o gasto do ciclo.
@@ -11,11 +12,13 @@
  */
 import type { ClassifiedTransaction } from "@/hooks/useImportTransactions";
 
-export type MovementKind = "income" | "investment" | "refund";
+export type MovementKind = "income" | "investment" | "redemption" | "yield" | "refund";
+
+const MOVEMENT_KINDS: readonly string[] = ["income", "investment", "redemption", "yield", "refund"];
 
 export function movementKind(t: Pick<ClassifiedTransaction, "classification" | "refund">): MovementKind | null {
   if (t.refund) return "refund";
-  return t.classification === "income" || t.classification === "investment" ? t.classification : null;
+  return MOVEMENT_KINDS.includes(t.classification ?? "") ? (t.classification as MovementKind) : null;
 }
 
 /** Marcada por padrão: gasto ou entrada que não parece duplicata nem estorno casado. */
@@ -50,7 +53,7 @@ export function markRefunds<T extends ClassifiedTransaction>(transactions: T[], 
   const used = new Set<number>();
 
   for (const credit of out) {
-    if (credit.type !== "credit" || credit.classification !== "income" || credit.isDuplicate) continue;
+    if (credit.type !== "credit" || !["income", "refund"].includes(credit.classification ?? "") || credit.isDuplicate) continue;
     credit.refund = true;
     const key = merchantKey(credit.merchant).slice(0, 10);
     const purchase = out.find(

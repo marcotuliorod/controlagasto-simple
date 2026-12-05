@@ -42,6 +42,15 @@ describe("importSelection", () => {
     expect(movementKind(movements[0])).toBe("income");
   });
 
+  it("aporte, resgate, rendimento e estorno viram movimento com o kind certo", () => {
+    for (const kind of ["investment", "redemption", "yield", "refund"] as const) {
+      expect(movementKind(tx({ classification: kind }))).toBe(kind);
+      expect(selectedByDefault(tx({ classification: kind }))).toBe(true);
+    }
+    expect(movementKind(tx({ classification: "government" }))).toBeNull();
+    expect(movementKind(tx({ classification: "ignore" }))).toBeNull();
+  });
+
   it("rótulo do botão no singular e no plural", () => {
     expect(importLabel(2, 1)).toBe("2 gastos e 1 entrada");
     expect(importLabel(1, 0)).toBe("1 gasto");

@@ -364,7 +364,7 @@ function summarize(transactions: ParsedTransaction[]) {
     totalCount: transactions.length,
     duplicatesCount: transactions.filter(t => t.isDuplicate).length,
     excludedCount: transactions.filter(t =>
-      ['investment', 'government', 'income', 'ignore', 'card_payment'].includes(t.classification || '')
+      ['investment', 'redemption', 'yield', 'refund', 'government', 'income', 'ignore', 'card_payment'].includes(t.classification || '')
     ).length,
     reviewCount: transactions.filter(t => t.classification === 'transfer').length,
   };

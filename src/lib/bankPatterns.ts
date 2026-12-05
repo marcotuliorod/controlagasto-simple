@@ -9,7 +9,10 @@
 export type TransactionClassification =
   | 'expense'      // Gasto - vira linha em expenses
   | 'income'       // Renda - vira money_movements (kind income)
-  | 'investment'   // Aplicação/resgate - vira money_movements (kind investment)
+  | 'investment'   // Aplicação (aporte) - vira money_movements (kind investment)
+  | 'redemption'   // Resgate de aplicação - vira money_movements (kind redemption)
+  | 'yield'        // Rendimento de aplicação - vira money_movements (kind yield)
+  | 'refund'       // Estorno ou prêmio de aposta - money_movements (kind refund), abate o gasto
   | 'transfer'     // Transferência - REVISAR
   | 'government'   // Repasse governamental - NÃO IMPORTAR
   | 'card_payment' // Pagamento de fatura - NÃO IMPORTAR
