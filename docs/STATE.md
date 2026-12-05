@@ -10,6 +10,17 @@ https://claude.ai/artifact/6XoM9RHFPQSYLY9cQkJRDv. Oito PRs em sequência:
 1 corte · 1B fundação visual · 2 dados do núcleo · 3 Raio-X · 4 educadora ·
 5 primeira experiência · 6 limpeza do banco · 7 cobertura de bancos.
 
+## PR 1B da redução de escopo: fundação visual iOS (05/12/2026)
+- Tokens novos em `src/index.css` (cinza agrupado #F2F2F7, azul do sistema, status
+  com contraste ≥ 4,5:1), fonte do sistema (saiu `@fontsource-variable/dm-sans`),
+  raios 10/22px, botão em cápsula com variante `tinted`.
+- Casca: barra superior com área segura (`app-topbar`), barra de abas flutuante com
+  4 destinos (Início, Importar, Despesas, Educadora), `viewport-fit=cover`.
+- `src/components/ios/` (LargeTitle, ListSection/ListRow, SegmentedControl,
+  StatTile, CategoryDot) com testes; as telas passam a usá-los nos PRs 3 a 5.
+- Meta description e título trocados para a proposta nova; manifest `#F2F2F7`.
+- Guia: `docs/design-system.md`.
+
 ## PR 1 da redução de escopo: corte do entorno (05/12/2026)
 
 - Saíram as telas de educação, quiz, simulador, auditoria, exportações

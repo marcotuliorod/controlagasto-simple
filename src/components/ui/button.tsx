@@ -5,21 +5,22 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-[17px] font-semibold transition-colors active:opacity-70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/85",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        tinted: "bg-accent text-accent-foreground hover:bg-accent/80",
         destructive: "text-destructive hover:bg-destructive/10",
-        outline: "border border-border hover:bg-muted",
-        ghost: "hover:bg-muted",
-        link: "text-primary underline-offset-4 hover:underline",
+        outline: "bg-card text-foreground border border-border hover:bg-muted",
+        ghost: "text-primary hover:bg-muted",
+        link: "text-primary font-normal underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-[var(--control-h)] px-4 py-2",
-        sm: "h-[var(--control-h-sm)] rounded-md px-3",
-        lg: "h-[var(--control-h-lg)] rounded-md px-8",
-        icon: "h-[var(--control-h)] w-[var(--control-h)]",
+        default: "h-[var(--control-h)] px-5",
+        sm: "h-[var(--control-h-sm)] px-4 text-[15px]",
+        lg: "h-[var(--control-h-lg)] px-8",
+        icon: "h-11 w-11",
       },
     },
     defaultVariants: {

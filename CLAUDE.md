@@ -492,7 +492,7 @@ For deeper dives into specific features, see:
 - [Testing Guide](docs/testing.md)
 - [PWA Setup](docs/pwa-setup.md)
 - [Architecture](docs/architecture.md)
-- [Design System](docs/design-system.md) - visual "vidro": tokens, cores de status, regras do vidro
+- [Design System](docs/design-system.md) - padrão iOS: tokens, componentes `src/components/ios`, regras do vidro
 - [Segurança](docs/seguranca.md) - controles em vigor, rotina semanal/mensal e achados aceitos
 - [Task Criticality Policy](docs/WORKFLOW.md) - how to scope effort/review by task risk
 - [Revisão de coerência e coesão](docs/revisao-coerencia-coesao.md) - o que foi unificado em 12/2026 e o que ficou pendente
