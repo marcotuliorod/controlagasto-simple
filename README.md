@@ -118,7 +118,7 @@ npm run typecheck       # TypeScript type checking
 - [Push Notifications](docs/push-notifications.md)
 - [Realtime & WebSockets](docs/realtime-websockets.md)
 - [Release Notes](docs/release-notes.md)
-- [Finalization Plan](docs/finalization-plan.md)
+- [Finalization Plan](docs/archive/finalization-plan.md)
 
 ## 🧪 Testing
 

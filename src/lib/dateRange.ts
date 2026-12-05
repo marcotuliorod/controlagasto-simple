@@ -4,6 +4,18 @@
  */
 
 /**
+ * Formata uma coluna DATE do Postgres ("2026-03-01") como "01/03/2026".
+ *
+ * Não use `new Date(expense.date)` para exibir: string só com data é lida
+ * como meia-noite UTC, que no fuso do Brasil ainda é o dia anterior. Lista de
+ * gastos, Dashboard e Relatórios mostravam todo gasto um dia antes.
+ */
+export function formatDateBR(date: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date ?? "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+/**
  * Gets the start and end dates for a specific month
  * Uses inclusive-exclusive range (start is included, end is excluded)
  * 

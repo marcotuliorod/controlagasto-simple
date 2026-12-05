@@ -28,6 +28,8 @@ import { getContextualGreeting, getContextualMessage } from "@/lib/greeting";
 import { AnimatedProgress } from "@/components/AnimatedProgress";
 import { ContextualInsight } from "@/components/ContextualInsight";
 import { useContextualInsight } from "@/hooks/useContextualInsight";
+import { formatBRL } from "@/lib/currencyUtils";
+import { formatDateBR } from "@/lib/dateRange";
 
 interface Expense {
   id: string;
@@ -303,7 +305,7 @@ export default function Dashboard() {
                       <p className="font-medium text-sm">Alerta de Meta - 80%</p>
                       <p className="text-sm text-muted-foreground mt-1">
                         Você atingiu {notif.payload.percentage}% da sua meta mensal 
-                        (R$ {Number(notif.payload.spent).toFixed(2)} de R$ {Number(notif.payload.limit).toFixed(2)})
+                        ({formatBRL(Number(notif.payload.spent))} de {formatBRL(Number(notif.payload.limit))})
                       </p>
                     </div>
                   </div>
@@ -333,7 +335,7 @@ export default function Dashboard() {
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Gasto atual</span>
               <span className="font-semibold">
-                R$ {totalSpent.toFixed(2)} / R$ {monthlyGoal.toFixed(2)}
+                {formatBRL(totalSpent)} / {formatBRL(monthlyGoal)}
               </span>
             </div>
             <div className="relative">
@@ -353,11 +355,11 @@ export default function Dashboard() {
             </div>
             {remaining >= 0 ? (
               <p className="text-sm text-success">
-                Você ainda tem R$ {remaining.toFixed(2)} disponíveis
+                Você ainda tem {formatBRL(remaining)} disponíveis
               </p>
             ) : (
               <p className="text-sm text-destructive">
-                Você ultrapassou sua meta em R$ {Math.abs(remaining).toFixed(2)}
+                Você ultrapassou sua meta em {formatBRL(Math.abs(remaining))}
               </p>
             )}
           </div>
@@ -415,11 +417,11 @@ export default function Dashboard() {
                         </div>
                         <div className="text-right">
                           <span className="font-semibold text-foreground">
-                            R$ {cat.total.toFixed(2)}
+                            {formatBRL(cat.total)}
                           </span>
                           {hasGoal && (
                             <p className="text-xs text-muted-foreground">
-                              / R$ {categoryGoal.limit_amount.toFixed(2)}
+                              / {formatBRL(categoryGoal.limit_amount)}
                             </p>
                           )}
                         </div>
@@ -472,12 +474,12 @@ export default function Dashboard() {
                       <div>
                         <p className="font-medium">{expense.merchant}</p>
                         <p className="text-sm text-muted-foreground">
-                          {new Date(expense.date).toLocaleDateString("pt-BR")}
+                          {formatDateBR(expense.date)}
                         </p>
                       </div>
                     </div>
                     <span className="font-semibold text-lg">
-                      R$ {expense.amount.toFixed(2)}
+                      {formatBRL(expense.amount)}
                     </span>
                   </div>
                 ))}

@@ -3,6 +3,15 @@
 Living snapshot of where the project stands. Update at the end of any session that ships a change — this is what the next session (human or agent) reads first to avoid re-discovering context.
 
 ## Current focus
+**05/12/2026 — revisão de coerência e coesão.** Regras de importação em fonte
+única (`_shared/transactionClassification.ts`), formatadores únicos de valor e
+data (`formatBRL`, `formatDateBR` — corrige "R$ 1234.56" e gastos aparecendo
+um dia antes), ciclo de faturamento no painel da conta e no alerta de
+variação, toast único (Sonner), CORS compartilhado nas functions e docs
+históricos em `docs/archive/`. Detalhes e pendências em
+[`revisao-coerencia-coesao.md`](revisao-coerencia-coesao.md). **Edge functions
+precisam de deploy** para valer em produção.
+
 Desacoplamento da plataforma Lovable (objetivo 1.1), fases 0-6 concluídas no branch `chore/desacoplamento-lovable`. **Zero dependência de runtime do Lovable.** O 500 do serviço de IA foi investigado e fechado (23-24/08, ver "Serviço de IA — causa do 500 encontrada" nos itens fechados). O que ainda falta é operacional: rotacionar as credenciais do `.env` que estavam versionadas, e escolher o provedor de IA definitivo.
 
 Antes disso, `.planning/ROADMAP.md` Fases 1-4 (onboarding etc.) já estavam completas.

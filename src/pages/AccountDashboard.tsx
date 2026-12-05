@@ -10,6 +10,7 @@ import { useBillingCycle } from "@/hooks/useBillingCycle";
 import { format, parseISO, subDays } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from "recharts";
+import { formatDateBR } from "@/lib/dateRange";
 
 export default function AccountDashboard() {
   const { accountId } = useParams();
@@ -228,7 +229,7 @@ export default function AccountDashboard() {
                     <div>
                       <p className="font-medium">{expense.merchant}</p>
                       <p className="text-sm text-muted-foreground">
-                        {format(new Date(expense.date), "dd/MM/yyyy")} • {expense.categories?.name || "Sem Categoria"}
+                        {formatDateBR(expense.date)} • {expense.categories?.name || "Sem Categoria"}
                       </p>
                     </div>
                   </div>

@@ -86,7 +86,7 @@ export function NotificationsCard() {
                   <>
                     <p className="text-xs text-muted-foreground">
                       {isIncrease ? "Aumento" : "Redução"} de{" "}
-                      {Math.abs(payload.variation_percent).toFixed(1)}% comparado ao mês
+                      {Math.abs(payload.variation_percent).toFixed(1)}% comparado ao ciclo
                       anterior
                     </p>
                     <div className="flex gap-2 mt-1 text-xs">
