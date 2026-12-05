@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseCurrencyBR, formatCurrencyBR, generateFutureMonths, getCurrentMonth } from './currencyUtils';
+import { parseCurrencyBR, formatCurrencyBR, formatBRL, generateFutureMonths, getCurrentMonth } from './currencyUtils';
 
 describe('currencyUtils', () => {
   describe('parseCurrencyBR', () => {
@@ -47,6 +47,24 @@ describe('currencyUtils', () => {
     it('should handle zero and negative values', () => {
       expect(formatCurrencyBR(0)).toBe('0,00');
       expect(formatCurrencyBR(-1234.56)).toBe('-1.234,56');
+    });
+  });
+
+  describe('formatBRL', () => {
+    it('formata com símbolo, milhar com ponto e decimal com vírgula', () => {
+      expect(formatBRL(1234.56)).toBe('R$ 1.234,56');
+      expect(formatBRL(10.5)).toBe('R$ 10,50');
+      expect(formatBRL(0)).toBe('R$ 0,00');
+    });
+
+    it('aceita numeric do Postgres como string', () => {
+      expect(formatBRL('1500.4')).toBe('R$ 1.500,40');
+    });
+
+    it('trata null, undefined e lixo como zero', () => {
+      expect(formatBRL(null)).toBe('R$ 0,00');
+      expect(formatBRL(undefined)).toBe('R$ 0,00');
+      expect(formatBRL('abc')).toBe('R$ 0,00');
     });
   });
 

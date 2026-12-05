@@ -5,6 +5,7 @@ import { Bell, TrendingUp, TrendingDown, AlertTriangle, X } from "lucide-react";
 import { useNotifications, useMarkAsRead } from "@/hooks/useNotifications";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { formatBRL } from "@/lib/currencyUtils";
 
 export function NotificationsCard() {
   const { data: notifications, isLoading } = useNotifications();
@@ -79,30 +80,21 @@ export function NotificationsCard() {
                 <p className="text-sm font-medium mb-1">{payload.category_name}</p>
                 {isNew ? (
                   <p className="text-xs text-muted-foreground">
-                    Nova categoria de gasto detectada: R${" "}
-                    {payload.current_amount?.toLocaleString("pt-BR", {
-                      minimumFractionDigits: 2,
-                    })}
+                    Nova categoria de gasto detectada: {formatBRL(payload.current_amount)}
                   </p>
                 ) : (
                   <>
                     <p className="text-xs text-muted-foreground">
                       {isIncrease ? "Aumento" : "Redução"} de{" "}
-                      {Math.abs(payload.variation_percent).toFixed(1)}% comparado ao mês
+                      {Math.abs(payload.variation_percent).toFixed(1)}% comparado ao ciclo
                       anterior
                     </p>
                     <div className="flex gap-2 mt-1 text-xs">
                       <span className="text-muted-foreground">
-                        Anterior: R${" "}
-                        {payload.previous_amount?.toLocaleString("pt-BR", {
-                          minimumFractionDigits: 2,
-                        })}
+                        Anterior: {formatBRL(payload.previous_amount)}
                       </span>
                       <span className="text-muted-foreground">
-                        Atual: R${" "}
-                        {payload.current_amount?.toLocaleString("pt-BR", {
-                          minimumFractionDigits: 2,
-                        })}
+                        Atual: {formatBRL(payload.current_amount)}
                       </span>
                     </div>
                   </>

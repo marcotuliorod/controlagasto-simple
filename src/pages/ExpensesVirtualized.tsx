@@ -26,10 +26,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Search, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { useExpensesRealtime } from "@/hooks/useExpensesRealtime";
 import { AdvancedFilters, type FilterValues } from "@/components/AdvancedFilters";
+import { formatBRL } from "@/lib/currencyUtils";
+import { formatDateBR } from "@/lib/formatters";
 
 export default function ExpensesVirtualized() {
   const navigate = useNavigate();
@@ -291,9 +291,7 @@ export default function ExpensesVirtualized() {
                             </p>
                             <p className="text-sm text-muted-foreground">
                               {expense.categories?.name} •{" "}
-                              {format(new Date(expense.date), "dd/MM/yyyy", {
-                                locale: ptBR,
-                              })}
+                              {formatDateBR(expense.date)}
                               {expense.payment_method && ` • ${expense.payment_method}`}
                             </p>
                             {expense.notes && (
@@ -307,7 +305,7 @@ export default function ExpensesVirtualized() {
 
                       <div className="flex items-center gap-4">
                         <p className="text-xl font-bold text-primary">
-                          R$ {Number(expense.amount).toFixed(2)}
+                          {formatBRL(Number(expense.amount))}
                         </p>
                         <div className="flex gap-2">
                           <Button

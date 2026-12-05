@@ -19,6 +19,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { devLog } from "@/lib/logger";
 import { FirstVisitTip } from "@/components/FirstVisitTip";
+import { formatBRL } from "@/lib/currencyUtils";
+import { formatDateBR } from "@/lib/formatters";
 
 interface ExpenseData {
   id: string;
@@ -137,7 +139,7 @@ export default function Reports() {
       }));
 
       const total = formattedData.reduce((sum, e) => sum + e.amount, 0);
-      devLog(`💰 Relatórios: Total calculado R$ ${total.toFixed(2)}`);
+      devLog(`💰 Relatórios: Total calculado ${formatBRL(total)}`);
 
       setExpenses(formattedData);
       setFilteredExpenses(formattedData);
@@ -454,14 +456,14 @@ export default function Reports() {
                 <Card className="p-6">
                   <p className="text-sm text-muted-foreground mb-2">Total no Período</p>
                   <p className="text-3xl font-bold text-primary">
-                    R$ {kpis.total.toFixed(2)}
+                    {formatBRL(kpis.total)}
                   </p>
                 </Card>
               </FirstVisitTip>
               <Card className="p-6">
                 <p className="text-sm text-muted-foreground mb-2">Ticket Médio</p>
                 <p className="text-3xl font-bold text-secondary">
-                  R$ {kpis.average.toFixed(2)}
+                  {formatBRL(kpis.average)}
                 </p>
               </Card>
               <Card className="p-6">
@@ -479,7 +481,7 @@ export default function Reports() {
                     <XAxis dataKey="month" />
                     <YAxis />
                     <Tooltip
-                      formatter={(value: number) => `R$ ${value.toFixed(2)}`}
+                      formatter={(value: number) => formatBRL(value)}
                     />
                     <Bar dataKey="total" fill="hsl(var(--chart-1))" />
                   </BarChart>
@@ -515,7 +517,7 @@ export default function Reports() {
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(value: number) => `R$ ${value.toFixed(2)}`}
+                      formatter={(value: number) => formatBRL(value)}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -572,13 +574,13 @@ export default function Reports() {
                             <div>
                               <p className="font-medium">{expense.merchant}</p>
                               <p className="text-sm text-muted-foreground">
-                                {new Date(expense.date).toLocaleDateString("pt-BR")} •{" "}
+                                {formatDateBR(expense.date)} •{" "}
                                 {expense.category.name}
                               </p>
                             </div>
                           </div>
                           <span className="text-lg font-semibold text-primary">
-                            R$ {expense.amount.toFixed(2)}
+                            {formatBRL(expense.amount)}
                           </span>
                         </div>
                       );

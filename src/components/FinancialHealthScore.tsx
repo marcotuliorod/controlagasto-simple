@@ -10,13 +10,12 @@ import {
 } from "@/hooks/useFinancialHealthScore";
 import { format } from "date-fns";
 import { RefreshCw, TrendingUp, Target, Brain, Calendar, Sparkles } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 export const FinancialHealthScore = () => {
   const currentMonth = format(new Date(), "yyyy-MM");
   const { data: score, isLoading } = useFinancialHealthScore(currentMonth);
   const calculateScore = useCalculateScore();
-  const { toast } = useToast();
 
   // Auto-calculate score on first load if not exists
   useEffect(() => {
@@ -28,17 +27,10 @@ export const FinancialHealthScore = () => {
   const handleRefresh = async () => {
     try {
       await calculateScore.mutateAsync(currentMonth);
-      toast({
-        title: "Score atualizado!",
-        description: "Seu score de saúde financeira foi recalculado.",
-      });
+      toast.success("Score atualizado!", { description: "Seu score de saúde financeira foi recalculado." });
     } catch (error) {
       console.error("Error calculating score:", error);
-      toast({
-        title: "Erro",
-        description: "Não foi possível atualizar o score.",
-        variant: "destructive",
-      });
+      toast.error("Erro", { description: "Não foi possível atualizar o score." });
     }
   };
 

@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getSessionUser } from "@/lib/sessionUser";
 import { useCurrentMonthCategoryGoals, useUpsertCategoryGoal, useDeleteCategoryGoal } from "@/hooks/useCategoryGoals";
-import { formatCurrencyBR, parseCurrencyBR } from "@/lib/currencyUtils";
+import { parseCurrencyBR, formatBRL } from "@/lib/currencyUtils";
 import { toast } from "sonner";
 import { useBillingCycle } from "@/hooks/useBillingCycle";
 import { format } from "date-fns";
@@ -133,7 +133,7 @@ export default function CategoryGoalsManager() {
                     <div>
                       <p className="font-medium">{goal.category?.name}</p>
                       <p className="text-sm text-muted-foreground">
-                        Limite: {formatCurrencyBR(goal.limit_amount)}
+                        Limite: {formatBRL(goal.limit_amount)}
                       </p>
                     </div>
                   </div>

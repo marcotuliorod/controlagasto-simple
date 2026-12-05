@@ -1,4 +1,9 @@
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
+import { formatBRL, formatCurrencyBR } from '@/lib/currencyUtils';
+
+// `new Date("2026-03-01")` é meia-noite UTC: no fuso do Brasil vira 28/02 e o
+// export saía com a data um dia antes. `parseISO` lê como data local.
+const toBRDate = (date: string) => format(parseISO(date), 'dd/MM/yyyy');
 
 interface ExpenseExport {
   date: string;
@@ -19,13 +24,10 @@ export async function exportToXLSX(expenses: ExpenseExport[], filename: string =
 
   // Format data for Excel
   const formattedData = expenses.map(expense => ({
-    'Data': format(new Date(expense.date), 'dd/MM/yyyy'),
+    'Data': toBRDate(expense.date),
     'Estabelecimento': expense.merchant || '-',
     'Categoria': expense.category,
-    'Valor': new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL'
-    }).format(expense.amount),
+    'Valor': formatBRL(expense.amount),
     'Pagamento': expense.payment_method || '-',
     'Observações': expense.notes || '-'
   }));
@@ -47,10 +49,7 @@ export async function exportToXLSX(expenses: ExpenseExport[], filename: string =
     'Data': '',
     'Estabelecimento': '',
     'Categoria': 'TOTAL',
-    'Valor': new Intl.NumberFormat('pt-BR', {
-      style: 'currency',
-      currency: 'BRL'
-    }).format(total),
+    'Valor': formatBRL(total),
     'Pagamento': '',
     'Observações': ''
   });
@@ -105,13 +104,10 @@ export function exportToCSV(expenses: ExpenseExport[], filename: string = 'despe
   const headers = ['Data', 'Estabelecimento', 'Categoria', 'Valor', 'Pagamento', 'Observações'];
   
   const rows = expenses.map(expense => [
-    format(new Date(expense.date), 'dd/MM/yyyy'),
+    toBRDate(expense.date),
     expense.merchant || '-',
     expense.category,
-    new Intl.NumberFormat('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(expense.amount),
+    formatCurrencyBR(expense.amount),
     expense.payment_method || '-',
     expense.notes || '-'
   ]);
@@ -119,10 +115,7 @@ export function exportToCSV(expenses: ExpenseExport[], filename: string = 'despe
   // Add total row
   const total = expenses.reduce((sum, exp) => sum + exp.amount, 0);
   rows.push(['', '', 'TOTAL', 
-    new Intl.NumberFormat('pt-BR', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(total), 
+    formatCurrencyBR(total), 
     '', '']);
 
   const csvContent = [

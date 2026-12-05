@@ -118,8 +118,8 @@ test.describe('Importação de extrato', () => {
 
     await expect(page.getByRole('heading', { name: 'Resumo da Importação' })).toBeVisible();
     /*
-     * 123,45 + 45,90 — o salário não entra. Sem "R$": apesar do nome,
-     * `formatCurrencyBR()` devolve só o número, sem símbolo.
+     * 123,45 + 45,90 — o salário não entra. Valor com símbolo, via
+     * `formatBRL()` ("R$ 169,35"); casar só o número cobre os dois.
      *
      * O mesmo valor aparece duas vezes na tela: no cartão "Valor total" e na
      * quebra por categoria, já que as duas despesas caíram em "Sem categoria".
@@ -144,10 +144,9 @@ test.describe('Importação de extrato', () => {
     await expect(page.getByText(new RegExp(mercado, 'i')).first()).toBeVisible({
       timeout: 15000,
     });
-    // Ponto decimal, não vírgula: esta tela é a única que formata valor com
-    // `toFixed(2)` em vez de `formatCurrencyBR()`. Está errado para pt-BR, mas
-    // é o que o app mostra hoje — o teste registra o comportamento real.
-    await expect(page.getByText('R$ 123.45').first()).toBeVisible();
+    // Formato pt-BR, igual ao resto do app (`formatBRL`). Antes esta tela usava
+    // `toFixed(2)` e mostrava "R$ 123.45".
+    await expect(page.getByText('R$ 123,45').first()).toBeVisible();
   });
 
   test('importa um PDF (extrato Nubank lido por regra, sem IA)', async ({ page }) => {

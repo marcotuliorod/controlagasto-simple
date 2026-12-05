@@ -258,4 +258,4 @@ Sprint 7 foi completado com sucesso! Todas as features avançadas foram implemen
 - [Testing Guide](./testing.md)
 - [Billing Cycle Docs](./billing-cycle.md)
 - [Release Notes](./release-notes.md)
-- [Finalization Plan](./finalization-plan.md)
+- [Finalization Plan](./archive/finalization-plan.md)

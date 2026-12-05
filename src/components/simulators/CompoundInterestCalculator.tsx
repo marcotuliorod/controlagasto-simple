@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { calculateCompoundInterest } from "@/lib/financialCalculations";
 import { TrendingUp } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { formatBRL } from "@/lib/currencyUtils";
 
 export const CompoundInterestCalculator = () => {
   const [initialAmount, setInitialAmount] = useState(1000);
@@ -106,21 +107,21 @@ export const CompoundInterestCalculator = () => {
               <div className="bg-primary/5 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Valor Final</p>
                 <p className="text-2xl font-bold text-primary">
-                  R$ {result.finalAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  {formatBRL(result.finalAmount)}
                 </p>
               </div>
 
               <div className="bg-secondary/50 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Total Investido</p>
                 <p className="text-2xl font-bold">
-                  R$ {result.totalContributions.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  {formatBRL(result.totalContributions)}
                 </p>
               </div>
 
               <div className="bg-success/10 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Rendimento</p>
                 <p className="text-2xl font-bold text-success">
-                  R$ {result.totalInterest.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  {formatBRL(result.totalInterest)}
                 </p>
               </div>
             </div>
@@ -139,7 +140,7 @@ export const CompoundInterestCalculator = () => {
                         border: '1px solid hsl(var(--border))',
                         borderRadius: '8px',
                       }}
-                      formatter={(value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
+                      formatter={(value: number) => formatBRL(value)}
                     />
                     <Line 
                       type="monotone" 
