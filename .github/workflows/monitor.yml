@@ -44,7 +44,10 @@ jobs:
           probe() {
             # 2 tentativas com 60 s de intervalo: uma falha isolada não abre issue.
             for i in 1 2; do
-              code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "$@" || echo 000)
+              # -w imprime "código motivo"; o código é 000 quando nem conectou.
+              out=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{errormsg}' "$@") || true
+              code=${out%% *}
+              [ "$code" = "200" ] || echo "::warning::tentativa $i: HTTP $code ${out#* }" >&2
               [ "$code" = "200" ] && { echo 200; return; }
               [ "$i" = 1 ] && sleep 60
             done
