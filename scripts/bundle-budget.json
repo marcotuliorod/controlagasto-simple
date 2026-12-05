@@ -1,7 +1,14 @@
 {
-  "_nota": "Teto atual = linha de base de 05/12/2026 + folga, só para não piorar. Meta (docs/perf/README.md): entrada 130, tela 220. Baixar junto com a issue #94.",
-  "entryKb": 160,
-  "routeKb": 310,
+  "_nota": "Meta de docs/perf/README.md: entrada 130, tela 220. Entrada travada em 100 depois da #94 (medido 89,6 em 05/12) para não perder o ganho; tela na meta (maior: Dashboard 214).",
+  "entryKb": 100,
+  "routeKb": 220,
   "layout": "src/components/AppLayout.tsx",
-  "publicPages": ["Index", "Auth", "Privacy", "Terms", "NotFound", "Onboarding"]
+  "publicPages": [
+    "Index",
+    "Auth",
+    "Privacy",
+    "Terms",
+    "NotFound",
+    "Onboarding"
+  ]
 }

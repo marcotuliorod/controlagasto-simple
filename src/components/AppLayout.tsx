@@ -2,12 +2,16 @@ import { ReactNode } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import BottomNav from "@/components/BottomNav";
+import { useAutoTheme } from "@/hooks/useAutoTheme";
 
 interface AppLayoutProps {
   children: ReactNode;
 }
 
 export default function AppLayout({ children }: AppLayoutProps) {
+  // Tema salvo no perfil: só faz sentido logado, e assim o JS inicial das
+  // páginas públicas não carrega o cliente Supabase.
+  useAutoTheme();
   return (
     <SidebarProvider defaultOpen={true}>
       {/* Skip to main content link for keyboard navigation (a11y) */}
