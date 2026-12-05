@@ -4,6 +4,7 @@ import { getSessionUser } from "@/lib/sessionUser";
 import { toast } from "sonner";
 import type { TransactionClassification } from "@/lib/bankPatterns";
 import { messageFromInvokeError } from '@/lib/functionErrors';
+import { importLabel, merchantKey, movementKind, splitSelected } from "@/lib/importSelection";
 
 export interface ParsedTransaction {
   date: string;
@@ -21,6 +22,8 @@ export interface ParsedTransaction {
   originalRow?: number;
   selected?: boolean;
   categoryId?: string | null;
+  /** Compra parcelada lida da descrição ("Parcela 3/10"). */
+  installment?: { number: number; total: number };
 }
 
 // Extended transaction with classification for smart filtering
@@ -112,6 +115,38 @@ export const MAX_FILE_SIZE_MB_BY_EXTENSION: Record<string, number> = {
   '.pdf': MAX_FILE_SIZE_MB.pdf,
 };
 
+/**
+ * Conta da importação quando a pessoa não escolheu nenhuma: usa a conta com o
+ * nome do banco detectado ou cria uma. Fatura vira cartão de crédito.
+ */
+async function resolveAccountFromBank(
+  userId: string,
+  bank: ImportResult['detectedBank'],
+  fileName: string,
+): Promise<string> {
+  const name = bank?.displayName || 'Conta importada';
+  const isCard = /fatura|cart[aã]o|card/i.test(fileName);
+  const type = isCard ? 'credit_card' : 'checking';
+  const fullName = isCard ? `${name} (cartão)` : name;
+
+  const { data: existing, error: findError } = await supabase
+    .from('accounts')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('name', fullName)
+    .limit(1);
+  if (findError) throw findError;
+  if (existing && existing.length > 0) return existing[0].id;
+
+  const { data: created, error: createError } = await supabase
+    .from('accounts')
+    .insert({ user_id: userId, name: fullName, type, icon: isCard ? '💳' : '🏦' })
+    .select('id')
+    .single();
+  if (createError) throw createError;
+  return created.id;
+}
+
 export function useImportTransactions() {
   const queryClient = useQueryClient();
 
@@ -170,15 +205,18 @@ export function useImportTransactions() {
   });
 
   const importTransactions = useMutation({
-    mutationFn: async ({ 
-      transactions, 
+    mutationFn: async ({
+      transactions,
       accountId,
+      detectedBank,
       fileHash,
       fileName,
       fileType
-    }: { 
-      transactions: ParsedTransaction[];
+    }: {
+      transactions: ClassifiedTransaction[];
+      /** Vazio: a conta sai do banco detectado no arquivo. */
       accountId: string;
+      detectedBank?: ImportResult['detectedBank'];
       fileHash: string;
       fileName: string;
       fileType: string;
@@ -186,87 +224,121 @@ export function useImportTransactions() {
       const { data: { user } } = await getSessionUser();
       if (!user) throw new Error('User not authenticated');
 
-      const selectedTransactions = transactions.filter(t => t.selected !== false);
-      if (selectedTransactions.length === 0) {
+      const { expenses: chosenExpenses, movements: chosenMovements } = splitSelected(transactions);
+      if (chosenExpenses.length + chosenMovements.length === 0) {
         throw new Error('Nenhuma transação selecionada para importar');
       }
 
-      // Create import session
+      const targetAccountId = accountId || await resolveAccountFromBank(user.id, detectedBank, fileName);
+
       const { data: session, error: sessionError } = await supabase
         .from('import_sessions')
         .insert({
           user_id: user.id,
+          account_id: targetAccountId,
           file_name: fileName,
           file_type: fileType,
           file_hash: fileHash,
           status: 'processing',
           total_transactions: transactions.length,
           imported_transactions: 0,
-          skipped_duplicates: transactions.filter(t => t.isDuplicate && t.selected === false).length
+          skipped_duplicates: transactions.filter(t => t.isDuplicate && t.selected !== true).length
         })
         .select()
         .single();
 
       if (sessionError) throw sessionError;
 
-      // Insert expenses in batches
+      const failSession = async (message: string, imported: number) => {
+        await supabase
+          .from('import_sessions')
+          .update({ status: 'failed', error_message: message, imported_transactions: imported })
+          .eq('id', session.id);
+      };
+
       const BATCH_SIZE = 50;
       let importedCount = 0;
 
-      for (let i = 0; i < selectedTransactions.length; i += BATCH_SIZE) {
-        const batch = selectedTransactions.slice(i, i + BATCH_SIZE);
-        
-        const expenses = batch.map(tx => ({
+      for (let i = 0; i < chosenExpenses.length; i += BATCH_SIZE) {
+        const batch = chosenExpenses.slice(i, i + BATCH_SIZE);
+        const rows = batch.map(tx => ({
           user_id: user.id,
           date: tx.date,
           merchant: tx.merchant || tx.description.substring(0, 100),
           amount: tx.amount,
           category_id: tx.categoryId || tx.suggestedCategory?.id || null,
-          account_id: accountId,
+          account_id: targetAccountId,
           source: 'import',
           import_session_id: session.id,
-          notes: tx.description !== tx.merchant ? tx.description : null
+          notes: tx.description !== tx.merchant ? tx.description : null,
+          installment_number: tx.installment?.number ?? null,
+          installment_total: tx.installment?.total ?? null,
         }));
 
-        const { error: insertError } = await supabase
-          .from('expenses')
-          .insert(expenses);
-
+        const { error: insertError } = await supabase.from('expenses').insert(rows);
         if (insertError) {
-          // Update session with error
-          await supabase
-            .from('import_sessions')
-            .update({ 
-              status: 'failed', 
-              error_message: insertError.message,
-              imported_transactions: importedCount
-            })
-            .eq('id', session.id);
+          await failSession(insertError.message, importedCount);
           throw insertError;
         }
-
         importedCount += batch.length;
       }
 
-      // Update session as completed
+      if (chosenMovements.length > 0) {
+        const rows = chosenMovements.map(tx => ({
+          user_id: user.id,
+          account_id: targetAccountId,
+          import_session_id: session.id,
+          date: tx.date,
+          amount: tx.amount,
+          kind: movementKind(tx)!,
+          description: (tx.merchant || tx.description).substring(0, 200),
+        }));
+        const { error: movementError } = await supabase.from('money_movements').insert(rows);
+        if (movementError) {
+          await failSession(movementError.message, importedCount);
+          throw movementError;
+        }
+        importedCount += rows.length;
+      }
+
+      // Categoria trocada à mão vira regra: a próxima importação já acerta.
+      const learned = new Map<string, string>();
+      chosenExpenses.forEach(tx => {
+        const key = merchantKey(tx.merchant || '');
+        if (tx.categoryId && key) learned.set(key, tx.categoryId);
+      });
+      if (learned.size > 0) {
+        const { error: ruleError } = await supabase.from('merchant_rules').upsert(
+          [...learned].map(([merchant_key, category_id]) => ({ user_id: user.id, merchant_key, category_id })),
+          { onConflict: 'user_id,merchant_key' },
+        );
+        // A importação já foi gravada; perder a regra só piora a próxima sugestão.
+        if (ruleError) console.warn('Não foi possível salvar as regras de categoria:', ruleError);
+      }
+
       await supabase
         .from('import_sessions')
-        .update({ 
-          status: 'completed', 
+        .update({
+          status: 'completed',
           completed_at: new Date().toISOString(),
           imported_transactions: importedCount
         })
         .eq('id', session.id);
 
-      return { 
-        importedCount, 
+      return {
+        importedCount,
+        expensesCount: chosenExpenses.length,
+        movementsCount: chosenMovements.length,
         sessionId: session.id,
-        skippedDuplicates: transactions.filter(t => t.isDuplicate && t.selected === false).length
+        accountId: targetAccountId,
       };
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      toast.success(`${data.importedCount} transações importadas com sucesso!`);
+      queryClient.invalidateQueries({ queryKey: ['money_movements'] });
+      queryClient.invalidateQueries({ queryKey: ['cycle_summary'] });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+      toast.success(`Importado: ${importLabel(data.expensesCount, data.movementsCount)}.`);
     },
     onError: (error) => {
       console.error('Error importing transactions:', error);

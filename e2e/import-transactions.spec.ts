@@ -72,8 +72,9 @@ test.describe('Importação de extrato', () => {
      * embaixo, que já procurava `mercado` na lista de despesas, passa a
      * provar ponta-a-ponta que o texto acentuado chega correto.
      *
-     * Débito vira despesa; o crédito do salário é classificado como receita e
-     * auto-excluído, o que dá a contagem 2/1 conferida abaixo.
+     * Débito vira gasto; o crédito do salário é classificado como renda e vai
+     * para a aba Entradas (gravado em `money_movements`, não em `expenses`),
+     * o que dá a contagem 2/1 conferida abaixo.
      */
     const csv = [
       CABECALHO,
@@ -88,10 +89,8 @@ test.describe('Importação de extrato', () => {
     await expect(page.getByRole('heading', { name: 'Importar Transações' })).toBeVisible();
 
     /*
-     * A conta de destino é preenchida sozinha com a primeira conta do usuário,
-     * mas só depois que a consulta resolve. Esperar por isso não é zelo: o
-     * `accountId` vazio vira `account_id` inválido no INSERT e a importação
-     * falharia no fim, longe da causa.
+     * A conta de destino é preenchida sozinha (a última usada ou "Pelo banco
+     * do arquivo"), mas só depois que a consulta de contas resolve.
      */
     const contaDestino = page.getByRole('combobox');
     await expect(contaDestino).not.toContainText('Selecione uma conta', { timeout: 15000 });
@@ -109,9 +108,9 @@ test.describe('Importação de extrato', () => {
       timeout: 30000,
     });
 
-    // 2 despesas, 1 auto-excluído (o crédito), 0 duplicados.
-    await expect(page.getByRole('tab', { name: /Despesas/ })).toContainText('2');
-    await expect(page.getByRole('tab', { name: /Excluídos/ })).toContainText('1');
+    // 2 gastos, 1 entrada (o crédito), 0 duplicados.
+    await expect(page.getByRole('tab', { name: /Gastos/ })).toContainText('2');
+    await expect(page.getByRole('tab', { name: /Entradas/ })).toContainText('1');
     await expect(page.getByRole('tab', { name: /Duplicados/ })).toContainText('0');
 
     await page.getByRole('button', { name: 'Continuar para Resumo' }).click();
@@ -121,13 +120,13 @@ test.describe('Importação de extrato', () => {
      * 123,45 + 45,90 — o salário não entra. Valor com símbolo, via
      * `formatBRL()` ("R$ 169,35"); casar só o número cobre os dois.
      *
-     * O mesmo valor aparece duas vezes na tela: no cartão "Valor total" e na
+     * O mesmo valor aparece duas vezes na tela: no cartão dos gastos e na
      * quebra por categoria, já que as duas despesas caíram em "Sem categoria".
      * O cartão é o único que usa <p>, e é ele que interessa aqui.
      */
     await expect(page.getByRole('paragraph').filter({ hasText: '169,35' })).toBeVisible();
 
-    await page.getByRole('button', { name: /Importar 2 Transações/ }).click();
+    await page.getByRole('button', { name: /Importar 2 gastos e 1 entrada/ }).click();
 
     // A página navega sozinha para a lista depois da celebração.
     await page.waitForURL('**/expenses', { timeout: 15000 });
@@ -170,7 +169,7 @@ test.describe('Importação de extrato', () => {
      * transferência à parte de despesa (`needsReview`, aba "Revisar"), com
      * `selected: false` por padrão (`ImportTransactions.tsx`). Só o
      * "Pagamento de boleto efetuado" (R$ 199,00) é despesa de verdade. Os 4
-     * créditos vão para "Excluídos" (classification: income).
+     * créditos vão para "Entradas" (classification: income).
      */
     const token = tokenUnico();
     const pdfBuffer = buildNubankExtratoPdf(token);
@@ -196,8 +195,8 @@ test.describe('Importação de extrato', () => {
       timeout: 30000,
     });
 
-    await expect(page.getByRole('tab', { name: /Despesas/ })).toContainText('1');
-    await expect(page.getByRole('tab', { name: /Excluídos/ })).toContainText('4');
+    await expect(page.getByRole('tab', { name: /Gastos/ })).toContainText('1');
+    await expect(page.getByRole('tab', { name: /Entradas/ })).toContainText('4');
     await expect(page.getByRole('tab', { name: /Revisar/ })).toContainText('8');
     await expect(page.getByRole('tab', { name: /Duplicados/ })).toContainText('0');
 

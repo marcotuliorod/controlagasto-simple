@@ -4,10 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { CheckCircle2, AlertTriangle, FileText, ArrowLeft, Upload, Loader2 } from "lucide-react";
 import { formatBRL } from "@/lib/currencyUtils";
-import type { ParsedTransaction } from "@/hooks/useImportTransactions";
+import type { ClassifiedTransaction } from "@/hooks/useImportTransactions";
+import { importLabel, splitSelected } from "@/lib/importSelection";
 
 interface ImportSummaryProps {
-  transactions: ParsedTransaction[];
+  transactions: ClassifiedTransaction[];
   categories: Array<{ id: string; name: string; icon: string; color: string }>;
   fileName: string;
   onImport: () => void;
@@ -26,9 +27,10 @@ export function ImportSummary({
   importProgress = 0
 }: ImportSummaryProps) {
   const stats = useMemo(() => {
-    const selected = transactions.filter(t => t.selected !== false);
-    const duplicates = transactions.filter(t => t.isDuplicate && t.selected === false);
+    const { expenses: selected, movements } = splitSelected(transactions);
+    const duplicates = transactions.filter(t => t.isDuplicate && t.selected !== true);
     const totalAmount = selected.reduce((sum, t) => sum + t.amount, 0);
+    const entriesAmount = movements.reduce((sum, t) => sum + t.amount, 0);
 
     // Group by category
     const byCategory: Record<string, { name: string; icon: string; count: number; total: number }> = {};
@@ -50,6 +52,8 @@ export function ImportSummary({
 
     return {
       selectedCount: selected.length,
+      movementsCount: movements.length,
+      entriesAmount,
       duplicatesExcluded: duplicates.length,
       totalAmount,
       byCategory: Object.values(byCategory).sort((a, b) => b.total - a.total)
@@ -87,14 +91,18 @@ export function ImportSummary({
       <CardContent className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="bg-primary/10 rounded-lg p-4 text-center">
-            <p className="text-3xl font-bold text-primary">{stats.selectedCount}</p>
-            <p className="text-sm text-muted-foreground">Transações para importar</p>
+            <p className="text-3xl font-bold text-primary">{formatBRL(stats.totalAmount)}</p>
+            <p className="text-sm text-muted-foreground">
+              {stats.selectedCount} {stats.selectedCount === 1 ? "gasto" : "gastos"}
+            </p>
           </div>
           <div className="bg-success/10 dark:bg-success/[0.14] rounded-lg p-4 text-center">
             <p className="text-3xl font-bold text-success">
-              {formatBRL(stats.totalAmount)}
+              {formatBRL(stats.entriesAmount)}
             </p>
-            <p className="text-sm text-muted-foreground">Valor total</p>
+            <p className="text-sm text-muted-foreground">
+              {stats.movementsCount} {stats.movementsCount === 1 ? "entrada" : "entradas"}
+            </p>
           </div>
           <div className="bg-warning/10 dark:bg-warning/[0.14] rounded-lg p-4 text-center">
             <p className="text-3xl font-bold text-warning">
@@ -106,7 +114,7 @@ export function ImportSummary({
 
         {stats.byCategory.length > 0 && (
           <div className="space-y-3">
-            <h4 className="font-medium">Por Categoria</h4>
+            <h4 className="font-medium">Gastos por categoria</h4>
             <div className="space-y-2">
               {stats.byCategory.slice(0, 6).map((cat, idx) => (
                 <div key={idx} className="flex items-center justify-between py-2 border-b last:border-0">
@@ -133,7 +141,7 @@ export function ImportSummary({
             <div>
               <p className="font-medium">Pronto para importar</p>
               <p className="text-sm text-muted-foreground">
-                As transações serão adicionadas à sua conta selecionada com a origem "import".
+                Gastos e entradas vão para a conta escolhida. Pagamento de fatura e transferências não marcadas ficam de fora.
               </p>
             </div>
           </div>
@@ -152,9 +160,9 @@ export function ImportSummary({
             <ArrowLeft className="mr-2 h-4 w-4" />
             Voltar e Editar
           </Button>
-          <Button onClick={onImport} disabled={stats.selectedCount === 0}>
+          <Button onClick={onImport} disabled={stats.selectedCount + stats.movementsCount === 0}>
             <Upload className="mr-2 h-4 w-4" />
-            Importar {stats.selectedCount} Transações
+            Importar {importLabel(stats.selectedCount, stats.movementsCount) || "nada"}
           </Button>
         </div>
       </CardContent>

@@ -7,9 +7,10 @@
  * o app só usava o tipo, então é só o tipo que fica.
  */
 export type TransactionClassification =
-  | 'expense'      // Despesa real - IMPORTAR
-  | 'income'       // Receita - NÃO IMPORTAR
-  | 'investment'   // Aplicação/Resgate - NÃO IMPORTAR
+  | 'expense'      // Gasto - vira linha em expenses
+  | 'income'       // Renda - vira money_movements (kind income)
+  | 'investment'   // Aplicação/resgate - vira money_movements (kind investment)
   | 'transfer'     // Transferência - REVISAR
   | 'government'   // Repasse governamental - NÃO IMPORTAR
+  | 'card_payment' // Pagamento de fatura - NÃO IMPORTAR
   | 'ignore';      // Saldo, total - NÃO IMPORTAR

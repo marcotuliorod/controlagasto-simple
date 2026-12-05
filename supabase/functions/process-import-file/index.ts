@@ -3,6 +3,14 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { AIServiceError, callAIService } from '../_shared/aiService.ts';
 import { extractPdfText } from '../_shared/pdfText.ts';
 import { autoDetectMapping, needsColumnMapping } from '../_shared/csvMapping.ts';
+import {
+  type RawRow,
+  csvRowsToRaw,
+  detectInstallment,
+  merchantKey,
+  parseCSV,
+  parseOFX,
+} from '../_shared/importParsers.ts';
 import { isReliable, parseStatement } from '../_shared/statementParser.ts';
 import {
   type BankInfo,
@@ -16,11 +24,12 @@ import {
 
 import { corsHeaders } from '../_shared/cors.ts';
 
-interface ExistingExpense {
-  id: string;
+/** Registro já gravado, para achar duplicata: gasto ou entrada. */
+interface ExistingRecord {
   date: string;
   amount: number;
-  merchant: string | null;
+  label: string | null;
+  kind: 'expense' | 'movement';
 }
 
 /**
@@ -81,16 +90,7 @@ interface ParsedTransaction {
   classification?: TransactionClassification;
   originalDescription?: string;
   documentNumber?: string;
-}
-
-// Shape the AI response is expected to match — enforced by the runtime
-// guards around each use site below, since it's untrusted model output.
-interface RawAITransaction {
-  date: string;
-  description: string;
-  amount: number | string;
-  type?: string;
-  documentNumber?: string;
+  installment?: { number: number; total: number };
 }
 
 interface ImportResult {
@@ -106,156 +106,43 @@ interface ImportResult {
 }
 
 // =============================================================================
-// PARSING FUNCTIONS
+// ENRIQUECIMENTO (igual para CSV, OFX e PDF)
 // =============================================================================
 
-function parseCSV(content: string): { headers: string[]; rows: string[][] } {
-  const lines = content.trim().split(/\r?\n/);
-  if (lines.length < 2) {
-    throw new Error('CSV file must have at least a header and one data row');
-  }
+interface EnrichContext {
+  categories: UserCategory[];
+  /** Estabelecimento normalizado → categoria: regra do usuário vence o histórico. */
+  knownMerchants: Record<string, string>;
+}
 
-  const firstLine = lines[0];
-  let delimiter = ',';
-  if (firstLine.includes(';') && !firstLine.includes(',')) {
-    delimiter = ';';
-  } else if (firstLine.includes('\t') && !firstLine.includes(',') && !firstLine.includes(';')) {
-    delimiter = '\t';
-  }
+/**
+ * Transforma a linha crua no formato do app: classifica, extrai o
+ * estabelecimento, lê a parcela e sugere a categoria. Era repetido em três
+ * lugares (CSV, OFX e PDF), cada um com um detalhe diferente.
+ */
+function enrich(
+  raw: RawRow & { forcedClassification?: TransactionClassification; documentNumber?: string },
+  rowNum: number,
+  ctx: EnrichContext,
+): ParsedTransaction {
+  const classification = raw.forcedClassification ?? classifyTransaction(raw.description, raw.type);
+  const merchant = raw.name || extractMerchant(raw.description);
+  const installment = detectInstallment(raw.description) ?? undefined;
 
-  const parseRow = (line: string): string[] => {
-    const result: string[] = [];
-    let current = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"') {
-        if (inQuotes && line[i + 1] === '"') {
-          current += '"';
-          i++;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (char === delimiter && !inQuotes) {
-        result.push(current.trim());
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-    result.push(current.trim());
-    return result;
+  return {
+    date: raw.date,
+    description: raw.description,
+    merchant,
+    amount: raw.amount,
+    type: raw.type,
+    suggestedCategory: suggestCategory(raw.description, merchant, ctx.categories, ctx.knownMerchants),
+    isDuplicate: false,
+    originalRow: rowNum,
+    classification,
+    originalDescription: raw.description,
+    documentNumber: raw.documentNumber,
+    installment,
   };
-
-  const headers = parseRow(lines[0]).map(h => h.toLowerCase().replace(/['"]/g, ''));
-  const rows = lines.slice(1).map(parseRow).filter(row => row.some(cell => cell.trim()));
-
-  return { headers, rows };
-}
-
-function parseDate(dateStr: string): string | null {
-  if (!dateStr) return null;
-
-  // Try DD/MM/YYYY or DD-MM-YYYY
-  let match = dateStr.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
-  if (match) {
-    const [, day, month, year] = match;
-    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-  }
-
-  // Try YYYY-MM-DD or YYYY/MM/DD
-  match = dateStr.match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
-  if (match) {
-    const [, year, month, day] = match;
-    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-  }
-
-  // Try DD/MM/YY
-  match = dateStr.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{2})/);
-  if (match) {
-    const [, day, month, yearShort] = match;
-    const year = parseInt(yearShort) > 50 ? `19${yearShort}` : `20${yearShort}`;
-    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-  }
-
-  return null;
-}
-
-function parseAmount(amountStr: string): number | null {
-  if (!amountStr) return null;
-
-  let cleaned = amountStr.replace(/[R$\s]/gi, '').trim();
-  
-  const isNegative = cleaned.startsWith('(') && cleaned.endsWith(')') || cleaned.startsWith('-');
-  cleaned = cleaned.replace(/[()]/g, '').replace(/^-/, '');
-
-  // Brazilian format: 1.234,56
-  if (cleaned.includes(',') && cleaned.includes('.')) {
-    cleaned = cleaned.replace(/\./g, '').replace(',', '.');
-  } else if (cleaned.includes(',') && !cleaned.includes('.')) {
-    const parts = cleaned.split(',');
-    if (parts.length === 2 && parts[1].length <= 2) {
-      cleaned = cleaned.replace(',', '.');
-    } else {
-      cleaned = cleaned.replace(/,/g, '');
-    }
-  }
-
-  const amount = parseFloat(cleaned);
-  if (isNaN(amount)) return null;
-
-  return isNegative ? -Math.abs(amount) : Math.abs(amount);
-}
-
-function parseOFX(content: string): ParsedTransaction[] {
-  const transactions: ParsedTransaction[] = [];
-  const stmttrnRegex = /<STMTTRN>([\s\S]*?)<\/STMTTRN>/gi;
-  let match;
-  let rowNum = 0;
-
-  while ((match = stmttrnRegex.exec(content)) !== null) {
-    rowNum++;
-    const block = match[1];
-
-    const getTag = (tag: string): string => {
-      const tagMatch = block.match(new RegExp(`<${tag}>([^<\\n]+)`, 'i'));
-      return tagMatch ? tagMatch[1].trim() : '';
-    };
-
-    const dateStr = getTag('DTPOSTED');
-    const amount = parseFloat(getTag('TRNAMT')) || 0;
-    const name = getTag('NAME');
-    const memo = getTag('MEMO');
-    const description = memo || name;
-
-    let formattedDate = '';
-    if (dateStr.length >= 8) {
-      const year = dateStr.substring(0, 4);
-      const month = dateStr.substring(4, 6);
-      const day = dateStr.substring(6, 8);
-      formattedDate = `${year}-${month}-${day}`;
-    }
-
-    if (formattedDate && amount !== 0) {
-      const txType = amount < 0 ? 'debit' : 'credit';
-      const classification = classifyTransaction(description, txType);
-      
-      transactions.push({
-        date: formattedDate,
-        description,
-        merchant: name || extractMerchant(description),
-        amount: Math.abs(amount),
-        type: txType,
-        isDuplicate: false,
-        originalRow: rowNum,
-        classification,
-        originalDescription: description,
-      });
-    }
-  }
-
-  return transactions;
 }
 
 // =============================================================================
@@ -277,8 +164,7 @@ function parseOFX(content: string): ParsedTransaction[] {
  */
 async function parsePDF(
   pdfBase64: string,
-  userCategories: UserCategory[],
-  historicalMerchants: Record<string, string>,
+  ctx: EnrichContext,
   userToken: string
 ): Promise<{ transactions: ParsedTransaction[]; error?: string; detectedBank?: BankInfo | null; usedAI: boolean }> {
   let extracted: Awaited<ReturnType<typeof extractPdfText>> | null = null;
@@ -297,19 +183,17 @@ async function parsePDF(
     if (isReliable(parsed)) {
       console.log(`Extrato lido localmente: ${parsed.transactions.length} transações, sem chamar IA`);
       const transactions = parsed.transactions.map((tx, index) =>
-        toParsedTransaction(
+        enrich(
           {
             date: tx.date,
             description: tx.description,
-            amount: tx.amount,
+            amount: Math.abs(tx.amount),
             // Sem indicador explícito, débito é o padrão — é o caso comum em
             // fatura de cartão, onde tudo é saída.
             type: tx.indicator === "C" ? "credit" : "debit",
-            documentNumber: null,
           },
           index + 1,
-          userCategories,
-          historicalMerchants
+          ctx,
         )
       );
       return { transactions, detectedBank, usedAI: false };
@@ -319,58 +203,21 @@ async function parsePDF(
       `Regra determinística não reconheceu o layout (${parsed.transactions.length} lidas, ` +
       `${parsed.unparsedCount} ilegíveis). Enviando texto redigido à IA.`
     );
-    const viaText = await parseStatementViaAI(
-      { text: extracted.text },
-      userCategories,
-      historicalMerchants,
-      userToken
-    );
+    const viaText = await parseStatementViaAI({ text: extracted.text }, ctx, userToken);
     return { ...viaText, detectedBank: viaText.detectedBank ?? detectedBank, usedAI: true };
   }
 
   console.log("PDF sem camada de texto (provavelmente escaneado). Enviando arquivo à IA.");
   const viaDocument = await parseStatementViaAI(
     { mimeType: "application/pdf", data: pdfBase64 },
-    userCategories,
-    historicalMerchants,
+    ctx,
     userToken
   );
   return { ...viaDocument, usedAI: true };
 }
-
-/** Converte a transação crua no formato do app, aplicando a lógica determinística. */
-function toParsedTransaction(
-  tx: { date: string; description: string; amount: number; type: string; documentNumber: string | null },
-  rowNum: number,
-  userCategories: UserCategory[],
-  historicalMerchants: Record<string, string>
-): ParsedTransaction {
-  const txType: 'debit' | 'credit' = tx.type === 'credit' || tx.type === 'investment' ? 'credit' : 'debit';
-  const classification = tx.type === 'investment'
-    ? 'investment' as TransactionClassification
-    : classifyTransaction(tx.description, txType);
-
-  const merchant = extractMerchant(tx.description);
-
-  return {
-    date: tx.date,
-    description: tx.description,
-    merchant,
-    amount: Math.abs(tx.amount),
-    type: txType,
-    suggestedCategory: suggestCategory(tx.description, merchant, userCategories, historicalMerchants),
-    isDuplicate: false,
-    originalRow: rowNum,
-    classification,
-    originalDescription: tx.description,
-    documentNumber: tx.documentNumber ?? undefined,
-  };
-}
-
 async function parseStatementViaAI(
   payload: { text: string } | { mimeType: string; data: string },
-  userCategories: UserCategory[],
-  historicalMerchants: Record<string, string>,
+  ctx: EnrichContext,
   userToken: string
 ): Promise<{ transactions: ParsedTransaction[]; error?: string; detectedBank?: BankInfo | null }> {
   try {
@@ -431,28 +278,19 @@ async function parseStatementViaAI(
         continue;
       }
 
-      const txType: 'debit' | 'credit' = tx.type === 'credit' || tx.type === 'investment' ? 'credit' : 'debit';
-      const classification = tx.type === 'investment' 
-        ? 'investment' as TransactionClassification
-        : classifyTransaction(tx.description, txType);
-      
-      const merchant = extractMerchant(tx.description);
-      const suggestedCategory = suggestCategory(tx.description, merchant, userCategories, historicalMerchants);
-
-      transactions.push({
-        date: tx.date,
-        description: tx.description,
-        merchant,
-        amount: Math.abs(amount),
-        type: txType,
-        suggestedCategory,
-        isDuplicate: false,
-        originalRow: rowNum,
-        classification,
-        originalDescription: tx.description,
-        // O serviço usa null para "ausente"; ParsedTransaction usa undefined.
-        documentNumber: tx.documentNumber ?? undefined,
-      });
+      transactions.push(enrich(
+        {
+          date: tx.date,
+          description: tx.description,
+          amount: Math.abs(amount),
+          type: tx.type === 'credit' || tx.type === 'investment' ? 'credit' : 'debit',
+          forcedClassification: tx.type === 'investment' ? 'investment' : undefined,
+          // O serviço usa null para "ausente"; ParsedTransaction usa undefined.
+          documentNumber: tx.documentNumber ?? undefined,
+        },
+        rowNum,
+        ctx,
+      ));
     }
 
     console.log(`Returning ${transactions.length} valid transactions`);
@@ -480,38 +318,54 @@ async function parseStatementViaAI(
     return { transactions: [], error: "Não foi possível processar o PDF. Tente exportar em formato CSV." };
   }
 }
-
 // =============================================================================
 // DUPLICATE DETECTION
 // =============================================================================
 
-async function checkDuplicates(
+/**
+ * Gasto é comparado com gasto e entrada com entrada: mesmo valor, até um dia
+ * de diferença e o começo do nome batendo.
+ */
+function checkDuplicates(
   transactions: ParsedTransaction[],
-  existingExpenses: ExistingExpense[]
-): Promise<ParsedTransaction[]> {
+  existing: ExistingRecord[]
+): ParsedTransaction[] {
   return transactions.map(tx => {
+    const kind = tx.classification === 'income' || tx.classification === 'investment' ? 'movement' : 'expense';
     const txDate = new Date(tx.date);
-    
-    const duplicate = existingExpenses.find(exp => {
-      const expDate = new Date(exp.date);
-      const dayDiff = Math.abs((txDate.getTime() - expDate.getTime()) / (1000 * 60 * 60 * 24));
-      const amountMatch = Math.abs(exp.amount - tx.amount) < 0.01;
-      const merchantMatch = exp.merchant?.toLowerCase().includes(tx.merchant.toLowerCase().substring(0, 10)) ||
-                           tx.merchant.toLowerCase().includes(exp.merchant?.toLowerCase().substring(0, 10) || '');
-      
-      return dayDiff <= 1 && amountMatch && merchantMatch;
+    const label = tx.merchant.toLowerCase();
+
+    const duplicate = existing.find(rec => {
+      if (rec.kind !== kind) return false;
+      const dayDiff = Math.abs((txDate.getTime() - new Date(rec.date).getTime()) / (1000 * 60 * 60 * 24));
+      const amountMatch = Math.abs(rec.amount - tx.amount) < 0.01;
+      const recLabel = rec.label?.toLowerCase() || '';
+      const labelMatch = recLabel.includes(label.substring(0, 10)) || label.includes(recLabel.substring(0, 10));
+      return dayDiff <= 1 && amountMatch && labelMatch;
     });
 
     if (duplicate) {
       return {
         ...tx,
         isDuplicate: true,
-        duplicateReason: `Similar: ${duplicate.date} - ${duplicate.merchant}`
+        duplicateReason: `Similar: ${duplicate.date} - ${duplicate.label}`
       };
     }
 
     return tx;
   });
+}
+
+/** Contagens que a tela de revisão mostra nas abas. */
+function summarize(transactions: ParsedTransaction[]) {
+  return {
+    totalCount: transactions.length,
+    duplicatesCount: transactions.filter(t => t.isDuplicate).length,
+    excludedCount: transactions.filter(t =>
+      ['investment', 'government', 'income', 'ignore', 'card_payment'].includes(t.classification || '')
+    ).length,
+    reviewCount: transactions.filter(t => t.classification === 'transfer').length,
+  };
 }
 
 async function generateFileHash(content: string): Promise<string> {
@@ -521,6 +375,7 @@ async function generateFileHash(content: string): Promise<string> {
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
+
 
 // =============================================================================
 // MAIN HANDLER
@@ -593,35 +448,40 @@ serve(async (req) => {
       .select('id, name, icon, color')
       .or(`user_id.eq.${user.id},is_default.eq.true`);
 
-    // Fetch existing expenses for duplicate detection
+    // Registros dos últimos 3 meses, para achar duplicata.
     const threeMonthsAgo = new Date();
     threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-    
-    const { data: existingExpenses } = await supabase
-      .from('expenses')
-      .select('id, date, amount, merchant')
-      .eq('user_id', user.id)
-      .gte('date', threeMonthsAgo.toISOString().slice(0, 10));
+    const since = threeMonthsAgo.toISOString().slice(0, 10);
 
-    // Build historical merchant mapping
-    const { data: historicalData } = await supabase
-      .from('expenses')
-      .select('merchant, category_id')
-      .eq('user_id', user.id)
-      .not('category_id', 'is', null)
-      .not('merchant', 'is', null)
-      .order('created_at', { ascending: false })
-      .limit(500);
+    const [{ data: existingExpenses }, { data: existingMovements }, { data: historicalData }, { data: rules }] =
+      await Promise.all([
+        supabase.from('expenses').select('date, amount, merchant').eq('user_id', user.id).gte('date', since),
+        supabase.from('money_movements').select('date, amount, description').eq('user_id', user.id).gte('date', since),
+        supabase
+          .from('expenses')
+          .select('merchant, category_id')
+          .eq('user_id', user.id)
+          .not('category_id', 'is', null)
+          .not('merchant', 'is', null)
+          .order('created_at', { ascending: false })
+          .limit(500),
+        supabase.from('merchant_rules').select('merchant_key, category_id').eq('user_id', user.id),
+      ]);
 
-    const historicalMerchants: Record<string, string> = {};
+    const existing: ExistingRecord[] = [
+      ...(existingExpenses ?? []).map(e => ({ date: e.date, amount: Number(e.amount), label: e.merchant, kind: 'expense' as const })),
+      ...(existingMovements ?? []).map(m => ({ date: m.date, amount: Number(m.amount), label: m.description, kind: 'movement' as const })),
+    ];
+
+    // Histórico primeiro; a regra que a pessoa escolheu sobrescreve.
+    const knownMerchants: Record<string, string> = {};
     historicalData?.forEach(exp => {
-      if (exp.merchant && exp.category_id) {
-        const key = exp.merchant.toLowerCase();
-        if (!historicalMerchants[key]) {
-          historicalMerchants[key] = exp.category_id;
-        }
-      }
+      const key = merchantKey(exp.merchant ?? '');
+      if (key && exp.category_id && !knownMerchants[key]) knownMerchants[key] = exp.category_id;
     });
+    rules?.forEach(rule => { knownMerchants[rule.merchant_key] = rule.category_id; });
+
+    const ctx: EnrichContext = { categories: categories || [], knownMerchants };
 
     let result: ImportResult;
 
@@ -649,88 +509,24 @@ serve(async (req) => {
       }
 
       const mapping = customMapping || autoMapping;
-      const transactions: ParsedTransaction[] = [];
-      
-      rows.forEach((row, index) => {
-        const dateStr = row[mapping.date];
-        const amountStr = row[mapping.amount];
-        const descriptionStr = row[mapping.description] || '';
-        const typeStr = mapping.type !== undefined ? row[mapping.type] : '';
-
-        const date = parseDate(dateStr);
-        let amount = parseAmount(amountStr);
-        
-        if (!date || amount === null) return;
-
-        let txType: 'debit' | 'credit' = amount < 0 ? 'debit' : 'credit';
-        if (typeStr) {
-          const typeLower = typeStr.toLowerCase();
-          if (typeLower.includes('déb') || typeLower.includes('deb') || typeLower === 'd') {
-            txType = 'debit';
-            amount = Math.abs(amount);
-          } else if (typeLower.includes('créd') || typeLower.includes('cred') || typeLower === 'c') {
-            txType = 'credit';
-            amount = Math.abs(amount);
-          }
-        }
-
-        const classification = classifyTransaction(descriptionStr, txType);
-        const merchant = extractMerchant(descriptionStr);
-        const suggestedCategory = suggestCategory(descriptionStr, merchant, categories || [], historicalMerchants);
-
-        transactions.push({
-          date,
-          description: descriptionStr,
-          merchant,
-          amount: Math.abs(amount),
-          type: txType,
-          suggestedCategory,
-          isDuplicate: false,
-          originalRow: index + 2,
-          classification,
-          originalDescription: descriptionStr,
-        });
-      });
-
-      const checkedTransactions = await checkDuplicates(transactions, existingExpenses || []);
-      const duplicatesCount = checkedTransactions.filter(t => t.isDuplicate).length;
-      const excludedCount = checkedTransactions.filter(t => 
-        ['investment', 'government', 'income', 'ignore'].includes(t.classification || '')
-      ).length;
-      const reviewCount = checkedTransactions.filter(t => t.classification === 'transfer').length;
+      const transactions = csvRowsToRaw(rows, mapping).map(raw => enrich(raw, raw.originalRow, ctx));
+      const checked = checkDuplicates(transactions, existing);
 
       result = {
-        transactions: checkedTransactions,
-        totalCount: checkedTransactions.length,
-        duplicatesCount,
-        excludedCount,
-        reviewCount,
+        transactions: checked,
+        ...summarize(checked),
         columns: headers,
         needsMapping: false,
         detectedBank: detectBank(content),
       };
 
     } else if (fileType === 'ofx') {
-      const transactions = parseOFX(content);
-      
-      const processedTransactions = transactions.map(tx => ({
-        ...tx,
-        suggestedCategory: suggestCategory(tx.description, tx.merchant, categories || [], historicalMerchants)
-      }));
-
-      const checkedTransactions = await checkDuplicates(processedTransactions, existingExpenses || []);
-      const duplicatesCount = checkedTransactions.filter(t => t.isDuplicate).length;
-      const excludedCount = checkedTransactions.filter(t => 
-        ['investment', 'government', 'income', 'ignore'].includes(t.classification || '')
-      ).length;
-      const reviewCount = checkedTransactions.filter(t => t.classification === 'transfer').length;
+      const transactions = parseOFX(content).map(raw => enrich(raw, raw.originalRow, ctx));
+      const checked = checkDuplicates(transactions, existing);
 
       result = {
-        transactions: checkedTransactions,
-        totalCount: checkedTransactions.length,
-        duplicatesCount,
-        excludedCount,
-        reviewCount,
+        transactions: checked,
+        ...summarize(checked),
         needsMapping: false,
         detectedBank: detectBank(content),
       };
@@ -738,7 +534,7 @@ serve(async (req) => {
     } else if (fileType === 'pdf') {
       console.log('Processing PDF file with AI extraction...');
       
-      const pdfResult = await parsePDF(fileContent, categories || [], historicalMerchants, token);
+      const pdfResult = await parsePDF(fileContent, ctx, token);
       
       if (pdfResult.error) {
         return new Response(
@@ -762,19 +558,11 @@ serve(async (req) => {
         );
       }
       
-      const checkedTransactions = await checkDuplicates(pdfResult.transactions, existingExpenses || []);
-      const duplicatesCount = checkedTransactions.filter(t => t.isDuplicate).length;
-      const excludedCount = checkedTransactions.filter(t => 
-        ['investment', 'government', 'income', 'ignore'].includes(t.classification || '')
-      ).length;
-      const reviewCount = checkedTransactions.filter(t => t.classification === 'transfer').length;
+      const checked = checkDuplicates(pdfResult.transactions, existing);
 
       result = {
-        transactions: checkedTransactions,
-        totalCount: checkedTransactions.length,
-        duplicatesCount,
-        excludedCount,
-        reviewCount,
+        transactions: checked,
+        ...summarize(checked),
         needsMapping: false,
         detectedBank: pdfResult.detectedBank,
       };

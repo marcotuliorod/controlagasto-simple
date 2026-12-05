@@ -324,6 +324,8 @@ export type Database = {
       }
       expenses: {
         Row: {
+          installment_number: number | null
+          installment_total: number | null
           account_id: string | null
           amount: number
           category_id: string | null
@@ -343,6 +345,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          installment_number?: number | null
+          installment_total?: number | null
           account_id?: string | null
           amount: number
           category_id?: string | null
@@ -362,6 +366,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          installment_number?: number | null
+          installment_total?: number | null
           account_id?: string | null
           amount?: number
           category_id?: string | null
@@ -476,6 +482,8 @@ export type Database = {
       }
       import_sessions: {
         Row: {
+          account_id: string | null
+          diagnosis: Json | null
           completed_at: string | null
           created_at: string | null
           error_message: string | null
@@ -490,6 +498,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          account_id?: string | null
+          diagnosis?: Json | null
           completed_at?: string | null
           created_at?: string | null
           error_message?: string | null
@@ -504,6 +514,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          account_id?: string | null
+          diagnosis?: Json | null
           completed_at?: string | null
           created_at?: string | null
           error_message?: string | null
@@ -518,6 +530,92 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      merchant_rules: {
+        Row: {
+          category_id: string
+          created_at: string
+          id: string
+          merchant_key: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          category_id: string
+          created_at?: string
+          id?: string
+          merchant_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category_id?: string
+          created_at?: string
+          id?: string
+          merchant_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merchant_rules_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      money_movements: {
+        Row: {
+          account_id: string | null
+          amount: number
+          created_at: string
+          date: string
+          description: string
+          id: string
+          import_session_id: string | null
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount: number
+          created_at?: string
+          date: string
+          description: string
+          id?: string
+          import_session_id?: string | null
+          kind: string
+          user_id: string
+        }
+        Update: {
+          account_id?: string | null
+          amount?: number
+          created_at?: string
+          date?: string
+          description?: string
+          id?: string
+          import_session_id?: string | null
+          kind?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "money_movements_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "money_movements_import_session_id_fkey"
+            columns: ["import_session_id"]
+            isOneToOne: false
+            referencedRelation: "import_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       monthly_goals: {
         Row: {
@@ -1086,6 +1184,10 @@ export type Database = {
           end_date: string
           start_date: string
         }[]
+      }
+      get_cycle_summary: {
+        Args: { p_reference_date?: string }
+        Returns: Json
       }
       get_unlock_progress: { Args: never; Returns: Json }
       invoke_edge_function: { Args: { function_name: string }; Returns: number }

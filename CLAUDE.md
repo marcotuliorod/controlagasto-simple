@@ -309,18 +309,36 @@ continua sem rede de proteção E2E.
 - Expenses are linked to accounts via `account_id`
 - Account dashboard available at `/accounts/:accountId`
 
-**Transferências e o que conta como gasto:**
+**O que cada linha importada vira:**
 - A decisão acontece **na importação**, não depois: `process-import-file`
   classifica cada linha (`expense`, `income`, `investment`, `transfer`,
-  `government`, `ignore`) e só `expense` — mais as transferências que o
-  usuário confirmar no `TransferReviewDialog` — vira linha em `expenses`.
+  `card_payment`, `government`, `ignore`).
+  - `expense` (e as transferências que o usuário confirmar no
+    `TransferReviewDialog`) → `expenses`, com `installment_number/total`
+    quando a descrição traz a parcela.
+  - `income` e `investment` → `money_movements` (aba "Entradas"): é daí que
+    o app sabe quanto entrou e quanto sobrou. A tabela aceita também
+    `redemption` (resgate: nem renda nem gasto), `yield` (rendimento, conta
+    como renda) e `refund` (estorno sem compra de origem, abate o gasto),
+    conforme o parecer financeiro https://claude.ai/artifact/KVDYUvsTeGKpNyYJ5nPVYr.
+  - `card_payment` (pagamento de fatura) não é gravado: os gastos já vêm
+    item a item da fatura. O resto também fica de fora.
+  - Regra única de seleção: `src/lib/importSelection.ts`.
 - Regras de banco, padrões e categorias moram **só** em
-  `supabase/functions/_shared/transactionClassification.ts` (testes Deno ao
-  lado). `src/lib/bankPatterns.ts` guarda apenas o tipo
-  `TransactionClassification`; não recrie lógica no frontend.
-- Por isso tudo em `expenses` é gasto. As colunas `is_transfer` e
-  `transfer_pair_id` existem no schema mas **nada as escreve nem lê**; não
-  filtre por elas achando que estão preenchidas.
+  `supabase/functions/_shared/transactionClassification.ts`; leitura de
+  CSV/OFX e parcela em `_shared/importParsers.ts` (testes Deno ao lado).
+  `src/lib/bankPatterns.ts` guarda apenas o tipo `TransactionClassification`.
+- **Categoria aprendida:** trocar a categoria na revisão da importação ou em
+  Editar despesa grava `merchant_rules` (estabelecimento normalizado →
+  categoria). A próxima importação usa a regra antes do histórico e das
+  palavras-chave.
+- **Conta:** o seletor da importação começa em "Pelo banco do arquivo"; a
+  conta com o nome do banco detectado é usada ou criada na hora.
+- **Resumo do ciclo:** `get_cycle_summary(p_reference_date)` (SECURITY
+  INVOKER) devolve gasto, entradas, aportes, sobra, parcelas a vencer e
+  gasto por categoria do ciclo numa ida só.
+- As colunas `is_transfer` e `transfer_pair_id` existem no schema mas **nada
+  as escreve nem lê**; não filtre por elas achando que estão preenchidas.
 
 **Category Goals:** tabela `category_goals` sem uso; a tela que a usa sai no
 PR do Raio-X e a tabela na limpeza do banco. Os alertas de meta saíram.
