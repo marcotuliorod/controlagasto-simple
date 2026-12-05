@@ -32,6 +32,9 @@ export const useInsights = () => {
     },
     staleTime: 1000 * 60 * 15, // Cache for 15 minutes
     refetchOnWindowFocus: false, // Don't refetch on window focus (expensive AI call)
-    retry: 1,
+    // Sem retry: o serviço de IA já re-tenta e cai no modelo reserva. Repetir
+    // aqui multiplicava as chamadas ao modelo justamente quando ele está
+    // respondendo 429.
+    retry: false,
   });
 };

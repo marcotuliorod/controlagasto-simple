@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { calculateInvestmentProjection } from "@/lib/financialCalculations";
 import { PiggyBank } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { formatBRL } from "@/lib/currencyUtils";
 
 export const InvestmentProjection = () => {
   const [monthlyInvestment, setMonthlyInvestment] = useState(500);
@@ -89,21 +90,21 @@ export const InvestmentProjection = () => {
               <div className="bg-primary/5 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Valor Final</p>
                 <p className="text-2xl font-bold text-primary">
-                  R$ {result.finalAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  {formatBRL(result.finalAmount)}
                 </p>
               </div>
 
               <div className="bg-secondary/50 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Total Investido</p>
                 <p className="text-2xl font-bold">
-                  R$ {result.totalContributions.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  {formatBRL(result.totalContributions)}
                 </p>
               </div>
 
               <div className="bg-success/10 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Rendimentos</p>
                 <p className="text-2xl font-bold text-success">
-                  R$ {result.totalReturns.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  {formatBRL(result.totalReturns)}
                 </p>
               </div>
             </div>
@@ -132,7 +133,7 @@ export const InvestmentProjection = () => {
                         border: '1px solid hsl(var(--border))',
                         borderRadius: '8px',
                       }}
-                      formatter={(value: number) => `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
+                      formatter={(value: number) => formatBRL(value)}
                     />
                     <Legend />
                     <Bar dataKey="contribuicoes" fill="hsl(var(--primary))" name="Contribuições" />

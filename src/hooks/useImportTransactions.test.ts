@@ -12,7 +12,7 @@ import {
 vi.mock('@/integrations/supabase/client', () => ({
   supabase: {
     functions: { invoke: vi.fn() },
-    auth: { getUser: vi.fn().mockResolvedValue({ data: { user: null } }) },
+    auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) },
   },
 }));
 

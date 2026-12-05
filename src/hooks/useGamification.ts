@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { toast } from "sonner";
 import { triggerCelebration } from "@/components/feedback/Celebration";
 
@@ -142,7 +143,7 @@ export function useUserUnlocks() {
   return useQuery({
     queryKey: ["user-unlocks"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) return [];
 
       const { data, error } = await supabase
@@ -163,7 +164,7 @@ export function useGamificationEnabled() {
   return useQuery({
     queryKey: ["gamification-enabled"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) return { enabled: false, bypass: false };
 
       const { data, error } = await supabase
@@ -199,7 +200,7 @@ export function useUnlockProgress() {
   return useQuery({
     queryKey: ["unlock-progress"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) return null;
 
       // Antes eram 6 round-trips HTTP separados (Promise.all já eliminava a
@@ -320,7 +321,7 @@ export function useUnlockMenuItem() {
       method: string; 
       details?: Record<string, unknown> 
     }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase
@@ -373,7 +374,7 @@ export function useUserAchievements() {
   return useQuery({
     queryKey: ["user-achievements"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) return [];
 
       const { data, error } = await supabase
@@ -396,7 +397,7 @@ export function useAwardAchievement() {
 
   return useMutation({
     mutationFn: async (achievementKey: string) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase
@@ -461,7 +462,7 @@ export function useToggleGamification() {
 
   return useMutation({
     mutationFn: async (enabled: boolean) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase
@@ -492,7 +493,7 @@ export function useCompleteOnboarding() {
 
   return useMutation({
     mutationFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase
@@ -517,7 +518,7 @@ export function useSkipGamification() {
 
   return useMutation({
     mutationFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Not authenticated");
 
       const { error } = await supabase

@@ -1064,7 +1064,7 @@ original:
   não cobre Gamificação, Import de Extratos nem Onboarding Guiado ainda)
 - [Sprint 7 Features](./sprint-7-features.md) - Features de um sprint anterior
 - [Release Notes](./release-notes.md) - Histórico de versões (não atualizado nesta revisão)
-- [Finalization Plan](./finalization-plan.md) - Plano de finalização
+- [Finalization Plan](./archive/finalization-plan.md) - Plano de finalização
 
 ### Para Usuários (Futuro)
 - [ ] User Guide - Guia do usuário

@@ -8,7 +8,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { CheckCircle2, XCircle, Trophy, Brain } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 const Quiz = () => {
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -19,7 +19,6 @@ const Quiz = () => {
   const { data: questions, isLoading } = useQuizQuestions();
   const { data: responses } = useUserQuizResponses();
   const submitAnswer = useSubmitQuizAnswer();
-  const { toast } = useToast();
 
   const currentQuestion = questions?.[currentQuestionIndex];
   const totalQuestions = questions?.length || 0;
@@ -69,20 +68,14 @@ const Quiz = () => {
       setIsAnswered(true);
       setShowExplanation(true);
 
-      toast({
-        title: isCorrect ? "Resposta Correta! 🎉" : "Resposta Incorreta",
-        description: isCorrect
-          ? `Você ganhou ${pointsEarned} pontos!`
-          : "Continue aprendendo!",
-        variant: isCorrect ? "default" : "destructive",
-      });
+      if (isCorrect) {
+        toast.success("Resposta Correta! 🎉", { description: `Você ganhou ${pointsEarned} pontos!` });
+      } else {
+        toast.error("Resposta Incorreta", { description: "Continue aprendendo!" });
+      }
     } catch (error) {
       console.error("Error submitting answer:", error);
-      toast({
-        title: "Erro",
-        description: "Não foi possível enviar sua resposta. Tente novamente.",
-        variant: "destructive",
-      });
+      toast.error("Erro", { description: "Não foi possível enviar sua resposta. Tente novamente." });
     }
   };
 

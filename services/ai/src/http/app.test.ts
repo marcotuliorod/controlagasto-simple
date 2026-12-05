@@ -124,6 +124,36 @@ describe("POST /v1/insights", () => {
     await expect(response.json()).resolves.toMatchObject({ fallback: false });
   });
 
+  it("reaproveita a resposta para o mesmo usuário e os mesmos números", async () => {
+    const provider = createFakeProvider({
+      respondWith: JSON.stringify({ insights: [{ type: "tip", message: "💡 dica" }] }),
+    });
+    const app = makeApp(provider);
+    const token = await makeToken();
+
+    const first = await app.fetch(post("/v1/insights", context, token));
+    const second = await app.fetch(post("/v1/insights", context, token));
+
+    expect(second.status).toBe(200);
+    await expect(second.json()).resolves.toEqual(await first.json());
+    expect(provider.calls).toHaveLength(1);
+  });
+
+  it("não reaproveita entre usuários nem com números diferentes", async () => {
+    const provider = createFakeProvider({
+      respondWith: JSON.stringify({ insights: [{ type: "tip", message: "💡 dica" }] }),
+    });
+    const app = makeApp(provider);
+
+    await app.fetch(post("/v1/insights", context, await makeToken()));
+    await app.fetch(post("/v1/insights", context, await makeToken({ sub: "outro-usuario" })));
+    await app.fetch(
+      post("/v1/insights", { ...context, currentTotal: 3600 }, await makeToken()),
+    );
+
+    expect(provider.calls).toHaveLength(3);
+  });
+
   it("não aciona o provedor sem token", async () => {
     const provider = createFakeProvider({ respondWith: "{}" });
     const response = await makeApp(provider).fetch(post("/v1/insights", context));

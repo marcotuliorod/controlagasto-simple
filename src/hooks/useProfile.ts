@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { toast } from "sonner";
 
 export interface Profile {
@@ -19,7 +20,7 @@ export function useProfile() {
   return useQuery({
     queryKey: ["profile"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       
       if (!user) {
         throw new Error("Usuário não autenticado");
@@ -63,7 +64,7 @@ export function useUpdateProfile() {
       monthlyGoal: number;
       billingCycleDay?: number;
     }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       
       if (!user) {
         throw new Error("Usuário não autenticado");
@@ -119,7 +120,7 @@ export function useUpdateThemePreference() {
 
   return useMutation({
     mutationFn: async (themePreference: 'light' | 'dark') => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
 
       if (!user) {
         throw new Error("Usuário não autenticado");
@@ -186,7 +187,7 @@ export function useUserEmail() {
   return useQuery({
     queryKey: ["userEmail"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       return user?.email || "";
     },
   });

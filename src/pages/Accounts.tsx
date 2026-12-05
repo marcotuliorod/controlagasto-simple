@@ -16,6 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { formatBRL } from "@/lib/currencyUtils";
 
 const Accounts = () => {
   const { accountsWithBalance, isLoading, createAccount, updateAccount, deleteAccount } = useAccounts();
@@ -91,10 +92,7 @@ const Accounts = () => {
         <div className="card-surface bg-card rounded-lg p-6 border">
           <div className="text-sm text-muted-foreground">Saldo Total (contas ativas)</div>
           <div className={`text-3xl font-bold mt-1 ${totalBalance < 0 ? "text-destructive" : "text-primary"}`}>
-            {new Intl.NumberFormat("pt-BR", {
-              style: "currency",
-              currency: "BRL",
-            }).format(totalBalance)}
+            {formatBRL(totalBalance)}
           </div>
         </div>
       </FirstVisitTip>

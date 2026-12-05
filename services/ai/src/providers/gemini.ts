@@ -61,6 +61,28 @@ function toGeminiPart(part: Part): GeminiPart {
   }
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Quanto o Gemini pede para esperar num 429.
+ *
+ * O corpo traz `QuotaFailure` (qual cota estourou) e `RetryInfo.retryDelay`
+ * ("37s"). Cota *por dia* do plano gratuito não volta em segundos, mesmo que
+ * o retryDelay diga o contrário — trata como um dia, para ninguém re-tentar.
+ * Sem nenhuma pista, devolve undefined e vale o backoff padrão.
+ */
+export function retryAfterMsFrom429(body: string, headers?: Headers): number | undefined {
+  if (/PerDay/i.test(body)) return DAY_MS;
+
+  const delay = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body);
+  if (delay?.[1]) return Math.ceil(Number(delay[1]) * 1000);
+
+  const header = headers?.get("retry-after");
+  if (header && /^\d+$/.test(header.trim())) return Number(header.trim()) * 1000;
+
+  return undefined;
+}
+
 export function createGeminiProvider(config: GeminiConfig): LLMProvider {
   const model = config.model ?? DEFAULT_MODEL;
   const endpoint = config.endpoint ?? DEFAULT_ENDPOINT;
@@ -126,7 +148,11 @@ export function createGeminiProvider(config: GeminiConfig): LLMProvider {
       if (!response.ok) {
         // O corpo do erro fica só no log do servidor; nunca vai ao cliente.
         const detail = await response.text().catch(() => "");
-        throw AIError.fromHttpStatus(response.status, detail.slice(0, 500));
+        throw AIError.fromHttpStatus(
+          response.status,
+          detail.slice(0, 500),
+          response.status === 429 ? retryAfterMsFrom429(detail, response.headers) : undefined,
+        );
       }
 
       const data = (await response.json()) as GeminiResponse;

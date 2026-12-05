@@ -35,6 +35,18 @@ registerSW({
   },
 });
 
+// Depois de um deploy, uma aba aberta com o index.html antigo pede chunks com
+// hash que não existe mais e a rota lazy quebra. Recarrega uma vez para pegar
+// o index novo; o carimbo em sessionStorage evita laço se o erro persistir.
+window.addEventListener("vite:preloadError", (event) => {
+  const KEY = "preload-error-reload-at";
+  const last = Number(sessionStorage.getItem(KEY) || 0);
+  if (Date.now() - last < 30_000) return;
+  sessionStorage.setItem(KEY, String(Date.now()));
+  event.preventDefault();
+  window.location.reload();
+});
+
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("Root element not found");
 

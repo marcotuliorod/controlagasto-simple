@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Account } from "@/hooks/useAccounts";
+import { ACCOUNT_TYPE_OPTIONS } from "@/lib/accountTypes";
 
 interface AccountFormProps {
   open: boolean;
@@ -14,14 +15,6 @@ interface AccountFormProps {
   account?: Account | null;
 }
 
-const accountTypes = [
-  { value: "wallet", label: "Carteira" },
-  { value: "checking", label: "Conta Corrente" },
-  { value: "savings", label: "Poupança" },
-  { value: "credit_card", label: "Cartão de Crédito" },
-  { value: "debit_card", label: "Cartão de Débito" },
-  { value: "investment", label: "Investimento" },
-];
 
 const accountIcons = ["💵", "🏦", "💳", "💰", "📊", "🪙", "💸", "🏧"];
 const accountColors = [
@@ -82,7 +75,7 @@ export const AccountFormFields = ({ account, onSubmit, onCancel, cancelLabel, su
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {accountTypes.map((type) => (
+            {ACCOUNT_TYPE_OPTIONS.map((type) => (
               <SelectItem key={type.value} value={type.value}>
                 {type.label}
               </SelectItem>

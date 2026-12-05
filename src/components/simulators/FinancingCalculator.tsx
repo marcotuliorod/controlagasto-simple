@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { calculateFinancing } from "@/lib/financialCalculations";
 import { CreditCard } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { formatBRL } from "@/lib/currencyUtils";
 
 export const FinancingCalculator = () => {
   const [amount, setAmount] = useState(30000);
@@ -79,21 +80,21 @@ export const FinancingCalculator = () => {
               <div className="bg-primary/5 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Parcela Mensal</p>
                 <p className="text-2xl font-bold text-primary">
-                  R$ {result.monthlyPayment.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  {formatBRL(result.monthlyPayment)}
                 </p>
               </div>
 
               <div className="bg-secondary/50 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Total a Pagar</p>
                 <p className="text-2xl font-bold">
-                  R$ {result.totalPaid.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  {formatBRL(result.totalPaid)}
                 </p>
               </div>
 
               <div className="bg-destructive/10 p-4 rounded-lg">
                 <p className="text-sm text-muted-foreground">Total de Juros</p>
                 <p className="text-2xl font-bold text-destructive">
-                  R$ {result.totalInterest.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                  {formatBRL(result.totalInterest)}
                 </p>
               </div>
             </div>
@@ -116,16 +117,16 @@ export const FinancingCalculator = () => {
                       <tr key={row.month} className="border-b">
                         <td className="p-2">{row.month}</td>
                         <td className="p-2 text-right font-medium">
-                          R$ {row.payment.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          {formatBRL(row.payment)}
                         </td>
                         <td className="p-2 text-right text-destructive">
-                          R$ {row.interest.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          {formatBRL(row.interest)}
                         </td>
                         <td className="p-2 text-right text-success">
-                          R$ {row.principal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          {formatBRL(row.principal)}
                         </td>
                         <td className="p-2 text-right">
-                          R$ {row.balance.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
+                          {formatBRL(row.balance)}
                         </td>
                       </tr>
                     ))}

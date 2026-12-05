@@ -2,10 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 import { AIServiceError, bearerToken, callAIService } from '../_shared/aiService.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeaders } from '../_shared/cors.ts';
 
 interface ChatExpense {
   amount: number;
@@ -176,6 +173,9 @@ serve(async (req) => {
         },
       },
       bearerToken(authHeader),
+      // O serviço desiste em 55 s (ASSISTANT_TOTAL_MS); 130 s aqui só deixava
+      // o usuário olhando o "digitando…" por mais tempo do que adianta.
+      60_000,
     );
 
     // Save messages to database

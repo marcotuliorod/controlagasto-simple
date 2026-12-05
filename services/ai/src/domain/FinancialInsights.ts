@@ -8,7 +8,7 @@
  */
 import type { LLMProvider } from "../providers/types.ts";
 import { AIError } from "../shared/errors.ts";
-import { withRetry, withTimeout } from "../shared/resilience.ts";
+import { withRetryBudget } from "../shared/resilience.ts";
 import {
   buildInsightsUserPrompt,
   INSIGHTS_SCHEMA,
@@ -34,7 +34,13 @@ export interface FinancialInsights {
   generate(context: InsightsContext, signal?: AbortSignal): Promise<InsightsResult>;
 }
 
-const INSIGHTS_TIMEOUT_MS = 45_000;
+/**
+ * Insights são 4 frases curtas e a tela tem fallback local: não vale segurar o
+ * Dashboard esperando. 20 s por tentativa e 30 s no total (antes eram 45 s por
+ * tentativa × 3, mais de 2 min no pior caso).
+ */
+const INSIGHTS_ATTEMPT_MS = 20_000;
+const INSIGHTS_TOTAL_MS = 30_000;
 const VALID_TYPES: InsightType[] = ["positive", "warning", "tip", "info"];
 const MAX_INSIGHTS = 4;
 
@@ -42,27 +48,25 @@ export function createFinancialInsights(provider: LLMProvider): FinancialInsight
   return {
     async generate(context, signal): Promise<InsightsResult> {
       try {
-        const result = await withRetry(
-          () =>
-            withTimeout(
-              INSIGHTS_TIMEOUT_MS,
-              (timeoutSignal) =>
-                provider.complete({
-                  system: INSIGHTS_SYSTEM_PROMPT,
-                  messages: [
-                    {
-                      role: "user",
-                      parts: [{ type: "text", text: buildInsightsUserPrompt(context) }],
-                    },
-                  ],
-                  schema: provider.supports("structuredOutput")
-                    ? (INSIGHTS_SCHEMA as unknown as Record<string, unknown>)
-                    : undefined,
-                  signal: timeoutSignal,
-                }),
-              signal,
-            ),
-          { signal },
+        const result = await withRetryBudget(
+          { attemptMs: INSIGHTS_ATTEMPT_MS, totalMs: INSIGHTS_TOTAL_MS, signal },
+          (timeoutSignal) =>
+            provider.complete({
+              system: INSIGHTS_SYSTEM_PROMPT,
+              messages: [
+                {
+                  role: "user",
+                  parts: [{ type: "text", text: buildInsightsUserPrompt(context) }],
+                },
+              ],
+              schema: provider.supports("structuredOutput")
+                ? (INSIGHTS_SCHEMA as unknown as Record<string, unknown>)
+                : undefined,
+              // Frases curtas não ganham nada com raciocínio longo, e ele
+              // é a maior parte da latência do modelo.
+              reasoning: "disabled",
+              signal: timeoutSignal,
+            }),
         );
 
         const insights = normalizeInsights(result.parsed ?? safeParse(result.text));

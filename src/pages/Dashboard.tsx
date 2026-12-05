@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -81,7 +82,7 @@ export default function Dashboard() {
 
   const loadData = useCallback(async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) return;
 
       // Get current billing cycle - memoize to prevent recreating loadData
@@ -315,7 +316,7 @@ export default function Dashboard() {
                       <p className="font-medium text-sm">Alerta de Meta - 80%</p>
                       <p className="text-sm text-muted-foreground mt-1">
                         Você atingiu {notif.payload.percentage}% da sua meta mensal 
-                        ({formatBRL(notif.payload.spent)} de {formatBRL(notif.payload.limit)})
+                        ({formatBRL(Number(notif.payload.spent))} de {formatBRL(Number(notif.payload.limit))})
                       </p>
                     </div>
                   </div>

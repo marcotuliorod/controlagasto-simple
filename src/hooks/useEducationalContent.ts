@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 
 export interface EducationalContent {
   id: string;
@@ -80,7 +81,7 @@ export const useMarkAsCompleted = () => {
       contentId: string;
       completed: boolean;
     }) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("User not authenticated");
 
       const { error } = await supabase.from("user_content_progress").upsert(

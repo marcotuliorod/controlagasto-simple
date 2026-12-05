@@ -3,6 +3,7 @@ import { useRecurringExpenses, RecurringExpense } from "@/hooks/useRecurringExpe
 import { useAccounts } from "@/hooks/useAccounts";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -44,7 +45,7 @@ export default function RecurringExpenses() {
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Não autenticado");
 
       const { data, error } = await supabase

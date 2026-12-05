@@ -135,7 +135,7 @@ const mutation = useMutation({
   },
   onSuccess: () => {
     queryClient.invalidateQueries({ queryKey: ["expenses"] });
-    toast({ title: "Expense added" });
+    toast.success("Gasto salvo"); // import { toast } from "sonner"
   }
 });
 ```
@@ -180,10 +180,17 @@ const onSubmit = profileForm.handleSubmit(async (values) => {
 });
 ```
 
-**Currency Formatting:**
-- Always use `parseCurrencyBR(string)` from `currencyUtils.ts` to convert display -> database
-- Use `formatCurrencyBR(number)` for database -> display
-- Format: R$ 1.234,56 (Brazilian Real with dot thousands, comma decimal)
+**Formatação (um helper por coisa, sem variações locais):**
+- Valor na tela: `formatBRL(v)` → `R$ 1.234,56`. Nunca `toFixed(2)`,
+  `toLocaleString` ou `Intl.NumberFormat` direto na página.
+- Valor em campo de formulário: `formatCurrencyBR(v)` (sem símbolo) e
+  `parseCurrencyBR(texto)` na volta. Todos em `src/lib/currencyUtils.ts`.
+- Data de coluna `DATE` na tela: `formatDateBR(d)` de `src/lib/formatters.ts`.
+  Nunca `new Date("2026-03-01")` para exibir — vira meia-noite UTC, que no
+  Brasil é o dia anterior.
+- Tipo de conta: `ACCOUNT_TYPE_LABELS` / `accountTypeLabel()` de
+  `src/lib/accountTypes.ts`.
+- Feedback ao usuário: `toast` do `sonner`. O toast do Radix foi removido.
 
 #### 4. Edge Functions
 
@@ -201,8 +208,7 @@ const onSubmit = profileForm.handleSubmit(async (values) => {
 - `process-scheduled-exports` - Execute scheduled data exports
 - `export-data` - Generate Excel exports
 - `export-pdf` - Generate PDF reports
-- `check-category-variations` - Smart categorization suggestions
-- `generate-insights` - AI-powered spending analysis
+- `check-category-variations` - Alerta de variação por categoria entre o ciclo atual e o anterior
 
 **Calling Edge Functions:**
 ```typescript
@@ -210,6 +216,8 @@ const { data, error } = await supabase.functions.invoke("process-import-file", {
   body: { fileContent, fileName }
 });
 ```
+
+**CORS:** importe `corsHeaders` de `../_shared/cors.ts`; não declare cópia local.
 
 **Auth Pattern in Edge Functions:**
 ```typescript
@@ -306,10 +314,18 @@ continua sem rede de proteção E2E.
 - Expenses are linked to accounts via `account_id`
 - Account dashboard available at `/accounts/:accountId`
 
-**Transfer Detection:**
-- Expenses with `is_transfer=true` are internal transfers between accounts
-- Don't count towards spending analysis or budget calculations
-- Paired transfers have `transfer_pair_id` linking them
+**Transferências e o que conta como gasto:**
+- A decisão acontece **na importação**, não depois: `process-import-file`
+  classifica cada linha (`expense`, `income`, `investment`, `transfer`,
+  `government`, `ignore`) e só `expense` — mais as transferências que o
+  usuário confirmar no `TransferReviewDialog` — vira linha em `expenses`.
+- Regras de banco, padrões e categorias moram **só** em
+  `supabase/functions/_shared/transactionClassification.ts` (testes Deno ao
+  lado). `src/lib/bankPatterns.ts` guarda apenas o tipo
+  `TransactionClassification`; não recrie lógica no frontend.
+- Por isso tudo em `expenses` é gasto. As colunas `is_transfer` e
+  `transfer_pair_id` existem no schema mas **nada as escreve nem lê**; não
+  filtre por elas achando que estão preenchidas.
 
 **Recurring Expenses:**
 - Defined in `recurring_expenses` table with frequency (daily, weekly, monthly, yearly)
@@ -357,7 +373,7 @@ do frontend: `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET` e `AI_SERVICE_URL`
 Import paths use `@/` alias:
 ```typescript
 import { Button } from "@/components/ui/button";
-import { formatCurrency } from "@/lib/currencyUtils";
+import { formatBRL } from "@/lib/currencyUtils";
 import { useGoals } from "@/hooks/useGoals";
 ```
 
@@ -476,7 +492,7 @@ Type safety is enforced at runtime via Zod schemas instead of compile-time stric
 
 **Currency parsing errors:**
 - Brazilian format: R$ 1.234,56 (dot=thousands, comma=decimal)
-- Always use `parseAmount()` before saving to database
+- Always use `parseCurrencyBR()` before saving to database
 - Database stores as numeric, not strings
 
 **Billing cycle confusion:**
@@ -505,4 +521,5 @@ For deeper dives into specific features, see:
 - [Design System](docs/design-system.md) - visual "vidro": tokens, cores de status, regras do vidro
 - [Sprint 7 Features](docs/sprint-7-features.md) - Latest advanced features
 - [Task Criticality Policy](docs/WORKFLOW.md) - how to scope effort/review by task risk
+- [Revisão de coerência e coesão](docs/revisao-coerencia-coesao.md) - o que foi unificado em 12/2026 e o que ficou pendente
 - [Project State](docs/STATE.md) / [Decision Context](docs/CONTEXT.md) - update at the end of a session

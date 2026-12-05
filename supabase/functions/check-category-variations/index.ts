@@ -1,10 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeaders } from '../_shared/cors.ts';
 
 interface CategoryExpense {
   amount: number;
@@ -41,12 +38,28 @@ serve(async (req) => {
 
     console.log('Checking category variations for user:', user.id);
 
-    // Get current and previous month dates
+    // Ciclo de faturamento do usuário, não mês civil — a mesma régua do
+    // Dashboard e dos Relatórios. Antes esta função comparava meses civis e o
+    // alerta contradizia os números da tela para quem fecha o ciclo no dia 10.
     const now = new Date();
-    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-    const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString().slice(0, 10);
-    const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 10);
-    const previousMonthEnd = currentMonthStart;
+    // "Hoje" no fuso do usuário: depois das 21h o UTC já está no dia seguinte.
+    const today = now.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+    const period = async (reference: string) => {
+      const { data, error } = await supabase
+        .rpc('get_billing_period', { p_user_id: user.id, p_reference_date: reference })
+        .single();
+      if (error || !data) throw error ?? new Error('Período de faturamento indisponível');
+      return data as { start_date: string; end_date: string };
+    };
+    const currentCycle = await period(today);
+    const dayBefore = new Date(`${currentCycle.start_date}T12:00:00Z`);
+    dayBefore.setUTCDate(dayBefore.getUTCDate() - 1);
+    const previousCycle = await period(dayBefore.toISOString().slice(0, 10));
+
+    const currentMonthStart = currentCycle.start_date;
+    const currentMonthEnd = currentCycle.end_date;
+    const previousMonthStart = previousCycle.start_date;
+    const previousMonthEnd = previousCycle.end_date;
 
     // Fetch current month expenses
     const { data: currentExpenses, error: currentError } = await supabase

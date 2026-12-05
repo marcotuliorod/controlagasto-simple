@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertTriangle, CheckCircle2, HelpCircle, Edit2, Check, X } from "lucide-react";
-import { formatCurrencyBR } from "@/lib/currencyUtils";
+import { formatBRL } from "@/lib/currencyUtils";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { ParsedTransaction } from "@/hooks/useImportTransactions";
@@ -204,7 +204,7 @@ export function ImportPreviewTable({
                         className="w-28 text-right"
                       />
                     ) : (
-                      <span className="font-mono">{formatCurrencyBR(tx.amount)}</span>
+                      <span className="font-mono">{formatBRL(tx.amount)}</span>
                     )}
                   </TableCell>
                   <TableCell>

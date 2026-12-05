@@ -165,7 +165,7 @@ No new dependencies added (all features use existing packages)
 #### 🔒 Security
 - **Documented**: Manual security action required
   - Leaked password protection needs to be enabled manually
-  - See `docs/sprint-6-security-note.md`
+  - See `docs/archive/sprint-6-security-note.md`
 
 ### 📦 Dependencies Added
 - `date-fns-tz@latest`: Timezone-aware date handling

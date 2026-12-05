@@ -2,10 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.76.1";
 import { AIServiceError, bearerToken, callAIService } from '../_shared/aiService.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeaders } from '../_shared/cors.ts';
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -65,36 +62,40 @@ serve(async (req) => {
 
     console.log(`📊 Generating insights for user ${userId}`);
 
-    // Fetch current month expenses
-    const { data: currentExpenses } = await supabase
-      .from("expenses")
-      .select("*, categories:categories!left(*)")
-      .eq("user_id", userId)
-      .gte("date", monthStart)
-      .lt("date", nextMonth);
-
-    // Fetch previous month expenses
-    const { data: previousExpenses } = await supabase
-      .from("expenses")
-      .select("*, categories:categories!left(*)")
-      .eq("user_id", userId)
-      .gte("date", prevMonthStart)
-      .lt("date", prevMonthEnd);
-
-    // Fetch monthly goal
-    const { data: goal } = await supabase
-      .from("monthly_goals")
-      .select("total_limit")
-      .eq("user_id", userId)
-      .eq("month", currentMonth)
-      .maybeSingle();
-
-    // Fetch category goals
-    const { data: categoryGoals } = await supabase
-      .from("category_goals")
-      .select("*, category:categories(*)")
-      .eq("user_id", userId)
-      .eq("month", currentMonth);
+    // As quatro leituras são independentes: em paralelo, a latência da
+    // function cai de quatro idas ao banco em série para uma. E só as colunas
+    // que o cálculo usa — antes vinha `*` de despesas e categorias.
+    const expenseColumns = "amount, categories:categories!left(name, icon)";
+    const [
+      { data: currentExpenses },
+      { data: previousExpenses },
+      { data: goal },
+      { data: categoryGoals },
+    ] = await Promise.all([
+      supabase
+        .from("expenses")
+        .select(expenseColumns)
+        .eq("user_id", userId)
+        .gte("date", monthStart)
+        .lt("date", nextMonth),
+      supabase
+        .from("expenses")
+        .select("amount")
+        .eq("user_id", userId)
+        .gte("date", prevMonthStart)
+        .lt("date", prevMonthEnd),
+      supabase
+        .from("monthly_goals")
+        .select("total_limit")
+        .eq("user_id", userId)
+        .eq("month", currentMonth)
+        .maybeSingle(),
+      supabase
+        .from("category_goals")
+        .select("limit_amount, category:categories(name)")
+        .eq("user_id", userId)
+        .eq("month", currentMonth),
+    ]);
 
     // Calculate statistics
     const currentTotal = (currentExpenses || []).reduce((sum, exp) => sum + Number(exp.amount), 0);
@@ -164,6 +165,8 @@ serve(async (req) => {
         })),
       },
       bearerToken(authHeader),
+      // O serviço tem teto de 30 s e fallback local (INSIGHTS_TOTAL_MS).
+      40_000,
     );
 
     // `fallback` = os insights vieram do cálculo local, porque o modelo falhou

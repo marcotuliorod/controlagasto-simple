@@ -9,8 +9,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { functions: { invoke: vi.fn() } },
 }));
 
-const toast = vi.fn();
-vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast }) }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
 function wrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -21,7 +21,8 @@ function wrapper({ children }: { children: ReactNode }) {
 // code" porque o motivo real (429 do provedor de IA) ficava no corpo da resposta.
 describe("useSendMessage · erro do chat", () => {
   beforeEach(() => {
-    toast.mockReset();
+    toast.error.mockReset();
+    toast.success.mockReset();
     vi.mocked(supabase.functions.invoke).mockReset();
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -46,9 +47,7 @@ describe("useSendMessage · erro do chat", () => {
 
     const error = await send();
     expect(error.message).toBe("Muitas solicitações em sequência. Tente novamente em alguns segundos.");
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Erro ao enviar mensagem", description: error.message, variant: "destructive" }),
-    );
+    expect(toast.error).toHaveBeenCalledWith("Erro ao enviar mensagem", { description: error.message });
   });
 
   it("sem corpo aproveitável, cai numa mensagem em português (nunca a do SDK)", async () => {

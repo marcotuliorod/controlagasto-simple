@@ -50,16 +50,24 @@ export class AIError extends Error {
   readonly publicMessage: string;
   /** true = tentar de novo pode resolver. */
   readonly retryable: boolean;
+  /**
+   * Quanto o provedor pediu para esperar antes de tentar de novo (429 com
+   * RetryInfo). `withRetry` usa isto para não re-tentar quando a espera é
+   * longa demais para caber na requisição — típico de cota diária do plano
+   * gratuito, em que repetir em 0,5 s só queima mais cota.
+   */
+  readonly retryAfterMs?: number;
 
   constructor(
     kind: AIErrorKind,
     /** Detalhe técnico: só para log do servidor, nunca para o cliente. */
     detail?: string,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; retryAfterMs?: number },
   ) {
     super(detail ?? kind, options);
     this.name = "AIError";
     this.kind = kind;
+    if (options?.retryAfterMs !== undefined) this.retryAfterMs = options.retryAfterMs;
     this.publicMessage = PUBLIC_MESSAGES[kind];
     this.retryable =
       kind === "rate_limited" ||
@@ -74,8 +82,10 @@ export class AIError extends Error {
    * Regra: 4xx é culpa nossa (configuração ou requisição) e não deve ser
    * re-tentado; 5xx e 429 são transitórios do provedor e devem.
    */
-  static fromHttpStatus(status: number, detail?: string): AIError {
-    if (status === 429) return new AIError("rate_limited", detail);
+  static fromHttpStatus(status: number, detail?: string, retryAfterMs?: number): AIError {
+    if (status === 429) {
+      return new AIError("rate_limited", detail, retryAfterMs !== undefined ? { retryAfterMs } : {});
+    }
     // 402 = sem crédito. Não é erro de configuração, mas re-tentar não resolve.
     if (status === 402) return new AIError("quota_exceeded", detail);
     // 400 requisição malformada, 401/403 chave inválida ou sem permissão,

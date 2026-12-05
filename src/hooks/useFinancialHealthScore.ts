@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { getSessionUser } from "@/lib/sessionUser";
 import { format } from "date-fns";
 
 export interface FinancialHealthScore {
@@ -45,7 +46,7 @@ export const useCalculateScore = () => {
 
   return useMutation({
     mutationFn: async (month: string) => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("User not authenticated");
 
       // Call the database function to calculate score

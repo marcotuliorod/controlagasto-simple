@@ -12,6 +12,8 @@ import { authenticate, UnauthorizedError } from "./auth.ts";
 import { createTransactionClassification } from "../domain/TransactionClassification.ts";
 import { createFinancialInsights } from "../domain/FinancialInsights.ts";
 import { createFinancialAssistant } from "../domain/FinancialAssistant.ts";
+import type { InsightsResult } from "../domain/FinancialInsights.ts";
+import { TTLCache } from "../shared/ttlCache.ts";
 
 /** 10MB em base64 ≈ 7.5MB de arquivo — teto do PDF de extrato aceito. */
 const MAX_BASE64_LENGTH = 10 * 1024 * 1024;
@@ -77,6 +79,15 @@ const chatSchema = z.object({
   }),
 });
 
+/**
+ * Insights com os mesmos números do mês dão a mesma resposta: guarda por 6 h.
+ * O fallback local fica só 2 min — o suficiente para não martelar um modelo
+ * que acabou de responder 429, curto o bastante para a IA voltar logo.
+ */
+const INSIGHTS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const INSIGHTS_FALLBACK_TTL_MS = 2 * 60 * 1000;
+const INSIGHTS_CACHE_MAX_ENTRIES = 1_000;
+
 /** Aceita tanto base64 puro quanto data URL, que é o formato que o app envia hoje. */
 function stripDataUrlPrefix(data: string): string {
   const match = /^data:[^;]+;base64,(.*)$/s.exec(data);
@@ -88,6 +99,7 @@ export function createApp(config: Config) {
   const transactions = createTransactionClassification(config.provider);
   const insights = createFinancialInsights(config.provider);
   const assistant = createFinancialAssistant(config.provider);
+  const insightsCache = new TTLCache<InsightsResult>(INSIGHTS_CACHE_MAX_ENTRIES);
 
   app.use(
     "*",
@@ -136,7 +148,23 @@ export function createApp(config: Config) {
     const parsed = insightsSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: "Requisição inválida." }, 400);
 
+    // Chave por usuário + contexto completo: mudou qualquer número, é outra
+    // entrada. O zod já normalizou o objeto, então a serialização é estável.
+    const cacheKey = `${user.id}:${JSON.stringify(parsed.data)}`;
+    const cached = insightsCache.get(cacheKey);
+    if (cached) {
+      console.info(
+        JSON.stringify({ event: "insights_cache_hit", userId: user.id, fallback: cached.fallback }),
+      );
+      return c.json(cached);
+    }
+
     const result = await insights.generate(parsed.data, c.req.raw.signal);
+    insightsCache.set(
+      cacheKey,
+      result,
+      result.fallback ? INSIGHTS_FALLBACK_TTL_MS : INSIGHTS_CACHE_TTL_MS,
+    );
 
     console.info(
       JSON.stringify({ event: "insights_generated", userId: user.id, fallback: result.fallback }),

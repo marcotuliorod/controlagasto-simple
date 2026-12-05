@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
+import { toast } from "sonner";
 
 export interface Account {
   id: string;
@@ -21,7 +21,6 @@ export interface AccountWithBalance extends Account {
 }
 
 export const useAccounts = () => {
-  const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const { data: accounts, isLoading } = useQuery({
@@ -91,17 +90,10 @@ export const useAccounts = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["accounts-with-balance"] });
-      toast({
-        title: "Conta criada",
-        description: "Conta adicionada com sucesso",
-      });
+      toast.success("Conta criada", { description: "Conta adicionada com sucesso" });
     },
     onError: (error) => {
-      toast({
-        title: "Erro ao criar conta",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast.error("Erro ao criar conta", { description: error.message });
     },
   });
 
@@ -120,17 +112,10 @@ export const useAccounts = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["accounts-with-balance"] });
-      toast({
-        title: "Conta atualizada",
-        description: "Alterações salvas com sucesso",
-      });
+      toast.success("Conta atualizada", { description: "Alterações salvas com sucesso" });
     },
     onError: (error) => {
-      toast({
-        title: "Erro ao atualizar conta",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast.error("Erro ao atualizar conta", { description: error.message });
     },
   });
 
@@ -146,17 +131,10 @@ export const useAccounts = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["accounts"] });
       queryClient.invalidateQueries({ queryKey: ["accounts-with-balance"] });
-      toast({
-        title: "Conta excluída",
-        description: "Conta removida com sucesso",
-      });
+      toast.success("Conta excluída", { description: "Conta removida com sucesso" });
     },
     onError: (error) => {
-      toast({
-        title: "Erro ao excluir conta",
-        description: error.message,
-        variant: "destructive",
-      });
+      toast.error("Erro ao excluir conta", { description: error.message });
     },
   });
 
