@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
+import { merchantKey } from "@/lib/importSelection";
 import { useBillingCycle } from "@/hooks/useBillingCycle";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -113,6 +114,19 @@ export default function EditExpense() {
         .eq("id", id);
 
       if (error) throw error;
+
+      // Categoria trocada vira regra do estabelecimento: a próxima importação
+      // já sugere a mesma. Falhar aqui não desfaz a edição.
+      const key = merchantKey(merchant || "");
+      if (categoryId && key && categoryId !== (expense?.category_id || "")) {
+        const { error: ruleError } = await supabase
+          .from("merchant_rules")
+          .upsert(
+            { user_id: expense.user_id, merchant_key: key, category_id: categoryId },
+            { onConflict: "user_id,merchant_key" },
+          );
+        if (ruleError) console.warn("Regra de categoria não salva:", ruleError);
+      }
 
       toast.success("Despesa atualizada com sucesso");
       queryClient.invalidateQueries({ queryKey: ["expenses"] });

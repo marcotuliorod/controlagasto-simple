@@ -52,6 +52,7 @@ test.describe('RPC: isolamento por usuário', () => {
       ['get_billing_period', { p_user_id: userId, p_reference_date: hoje }],
       ['get_unlock_progress', {}],
       ['upsert_monthly_goals', { p_user_id: userId, p_months: [mes], p_limit: 1 }],
+      ['get_cycle_summary', { p_reference_date: hoje }],
     ];
     for (const [fn, body] of chamadas) {
       const resposta = await rpc(page, fn, body);
@@ -86,5 +87,12 @@ test.describe('RPC: isolamento por usuário', () => {
 
     const progresso = await rpc(page, 'get_unlock_progress', {}, token);
     expect(progresso.ok(), await progresso.text()).toBe(true);
+
+    // SECURITY INVOKER: só soma o que a RLS deixa este usuário ver.
+    const resumo = await rpc(page, 'get_cycle_summary', { p_reference_date: hoje }, token);
+    expect(resumo.ok(), await resumo.text()).toBe(true);
+    const corpo = await resumo.json();
+    expect(corpo.start_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Array.isArray(corpo.by_category)).toBe(true);
   });
 });

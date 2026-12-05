@@ -10,6 +10,19 @@ https://claude.ai/artifact/6XoM9RHFPQSYLY9cQkJRDv. Oito PRs em sequência:
 1 corte · 1B fundação visual · 2 dados do núcleo · 3 Raio-X · 4 educadora ·
 5 primeira experiência · 6 limpeza do banco · 7 cobertura de bancos.
 
+## PR 2 da redução de escopo: dados do núcleo (05/12/2026)
+- Migration `20261206020000_dados_do_nucleo.sql` (aditiva): `money_movements`,
+  `merchant_rules`, parcelas em `expenses`, `account_id` e `diagnosis` em
+  `import_sessions`, função `get_cycle_summary` (SECURITY INVOKER).
+- `process-import-file`: CSV/OFX em `_shared/importParsers.ts`, um único
+  `enrich()` para CSV/OFX/PDF, parcela lida da descrição, pagamento de fatura
+  vira `card_payment`, regra do usuário vence o histórico na sugestão,
+  duplicata checada também contra entradas.
+- Importação: abas Gastos / Entradas / Revisar / Duplicados; entradas gravadas
+  em `money_movements`; categoria trocada vira regra (também em Editar
+  despesa); conta criada pelo banco detectado.
+- Sai `ImportPreviewTable.tsx` (sem uso).
+
 ## PR 1B da redução de escopo: fundação visual iOS (05/12/2026)
 - Tokens novos em `src/index.css` (cinza agrupado #F2F2F7, azul do sistema, status
   com contraste ≥ 4,5:1), fonte do sistema (saiu `@fontsource-variable/dm-sans`),
