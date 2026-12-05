@@ -66,7 +66,7 @@ test.describe('Recurring Expenses', () => {
     const { card: netflix } = await createRecurring(page, 'Netflix E2E', '49.90');
 
     await expect(netflix).toBeVisible();
-    await expect(netflix.getByText('R$ 49.90')).toBeVisible();
+    await expect(netflix.getByText('R$ 49,90')).toBeVisible();
     await expect(netflix.getByText('Mensal')).toBeVisible();
   });
 
@@ -94,7 +94,7 @@ test.describe('Recurring Expenses', () => {
     await dialog.getByRole('button', { name: 'Salvar Alterações' }).click();
     await expect(dialog).toBeHidden();
 
-    await expect(spotify.getByText('R$ 29.90')).toBeVisible();
+    await expect(spotify.getByText('R$ 29,90')).toBeVisible();
   });
 
   test('should toggle recurring expense active status', async ({ page }) => {
