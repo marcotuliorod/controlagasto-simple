@@ -189,6 +189,9 @@ const onSubmit = profileForm.handleSubmit(async (values) => {
 - Tipo de conta: `ACCOUNT_TYPE_LABELS` / `accountTypeLabel()` de
   `src/lib/accountTypes.ts`.
 - Feedback ao usuário: `toast` do `sonner`. O toast do Radix foi removido.
+- Texto visível (tela, botão, toast, vazio, erro, prompt da educadora): siga
+  `docs/guia-de-linguagem.md`. `src/lib/copyGuide.guard.test.ts` barra toast
+  com "com sucesso", exclamação, emoji ou só "Erro".
 
 #### 4. Edge Functions
 
@@ -494,6 +497,7 @@ For deeper dives into specific features, see:
 - [Architecture](docs/architecture.md)
 - [Design System](docs/design-system.md) - padrão iOS: tokens, componentes `src/components/ios`, regras do vidro
 - [Segurança](docs/seguranca.md) - controles em vigor, rotina semanal/mensal e achados aceitos
+- [Guia de linguagem](docs/guia-de-linguagem.md) - voz, padrões de toast/erro/vazio, glossário e limites da educadora
 - [Task Criticality Policy](docs/WORKFLOW.md) - how to scope effort/review by task risk
 - [Revisão de coerência e coesão](docs/revisao-coerencia-coesao.md) - o que foi unificado em 12/2026 e o que ficou pendente
 - [Project State](docs/STATE.md) / [Decision Context](docs/CONTEXT.md) - update at the end of a session
