@@ -23,3 +23,14 @@ Formatting, lint fixes, copy edits, dependency bumps, mechanical refactors, doc 
 ## Session hygiene
 - After any Standard/Critical change ships, update [`docs/STATE.md`](STATE.md) (what changed, what's open) and, if a non-obvious decision was made, [`docs/CONTEXT.md`](CONTEXT.md) (the why).
 - These two files are the persistent memory between sessions — keep them current, not aspirational.
+
+## Fluxo entre as áreas (aprovado em 05/12/2026)
+- **Lista única de pendências:** GitHub Issues deste repo, com rótulos `P0`–`P3`,
+  `area:*`, `fase:*` e `acao-do-marco` (só o Marco executa). Pendência fora de issue não existe.
+- **Prioridade:** P0 segurança, vazamento/perda de dado, produção fora · P1 bloqueia a fase
+  atual do roadmap · P2 move uma métrica do beta · P3 o resto.
+- **No máximo 2 PRs de código abertos** ao mesmo tempo. PR só de documentação não conta.
+  Enquanto a redução de escopo estiver em curso, ela tem a vez; as outras áreas abrem PR
+  de código só para P0.
+- **Produção** (migration, deploy de function, secret, VPS) só com ok escrito do Marco na tarefa.
+- Plano de negócio e roadmap: https://claude.ai/artifact/JsHefVzAyais7UauZ7yxhn
