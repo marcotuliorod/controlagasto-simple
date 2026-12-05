@@ -5,20 +5,6 @@ test.describe('Reports with Billing Cycle', () => {
   test.use({ storageState: 'artifacts/e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    /*
-     * O `FirstVisitTip` do cartão "Total no Período" abre sozinho enquanto o
-     * localStorage não tiver a chave de dispensa — e ele é um segundo
-     * `role="tooltip"` na tela, o que quebra por strict mode a asserção do
-     * tooltip do ciclo. Ele só aparece quando há despesa, então isso ficou
-     * invisível enquanto o usuário de teste não tinha nenhuma; passou a valer
-     * quando `import-transactions.spec.ts` começou a criar dados. Marcar a
-     * dica como vista antes do load tira do caminho uma peça que não é o
-     * objeto deste spec.
-     */
-    await page.addInitScript(() => {
-      localStorage.setItem('tip-seen-reports-total-card', 'true');
-    });
-
     await page.goto('/reports');
     await waitForPageLoad(page);
   });
@@ -38,11 +24,7 @@ test.describe('Reports with Billing Cycle', () => {
    * nesta passagem, o contrato honesto é: a página resolve para um dos dois
    * estados, nunca para tela quebrada.
    *
-   * O KPI é localizado pelo rótulo, não por `#reports-total-card`:
-   * "reports-total-card" é o `id` do FirstVisitTip (chave de localStorage),
-   * não um id de DOM — nenhum elemento na página o carrega. O seletor antigo
-   * não casava com nada e o teste vivia do ramo do estado vazio, que era o
-   * único que existia enquanto ninguém criava despesa.
+   * O KPI é localizado pelo rótulo.
    */
   const kpisOrEmptyState = (page: import('@playwright/test').Page) =>
     page.getByText('Total no Período').or(page.getByText('Nenhuma despesa no período'));

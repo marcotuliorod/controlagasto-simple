@@ -18,7 +18,6 @@ import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger }
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { devLog } from "@/lib/logger";
-import { FirstVisitTip } from "@/components/FirstVisitTip";
 import { formatBRL } from "@/lib/currencyUtils";
 import { formatDateBR, todayISO } from "@/lib/formatters";
 
@@ -463,17 +462,12 @@ export default function Reports() {
         ) : (
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <FirstVisitTip
-                id="reports-total-card"
-                message="Ajuste as datas acima para ver o total, o ticket médio e o detalhamento por categoria de qualquer período."
-              >
                 <Card className="p-6">
                   <p className="text-sm text-muted-foreground mb-2">Total no Período</p>
                   <p className="text-3xl font-bold text-primary">
                     {formatBRL(kpis.total)}
                   </p>
                 </Card>
-              </FirstVisitTip>
               <Card className="p-6">
                 <p className="text-sm text-muted-foreground mb-2">Ticket Médio</p>
                 <p className="text-3xl font-bold text-foreground">

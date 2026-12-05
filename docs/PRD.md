@@ -1062,7 +1062,7 @@ original:
 ### Para Produto
 - [Features](./FEATURES.md) - Funcionalidades detalhadas (não atualizado nesta revisão —
   não cobre Gamificação, Import de Extratos nem Onboarding Guiado ainda)
-- [Sprint 7 Features](./sprint-7-features.md) - Features de um sprint anterior
+- [Sprint 7 Features](./archive/sprint-7-features.md) - Features de um sprint anterior
 - [Release Notes](./release-notes.md) - Histórico de versões (não atualizado nesta revisão)
 - [Finalization Plan](./archive/finalization-plan.md) - Plano de finalização
 

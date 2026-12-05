@@ -2,8 +2,6 @@ import { ReactNode } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import BottomNav from "@/components/BottomNav";
-import { GlobalSearch } from "@/components/GlobalSearch";
-import { OnboardingWelcomeModal } from "@/components/gamification/OnboardingWelcomeModal";
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -30,7 +28,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
             <SidebarTrigger aria-label="Abrir menu de navegação" />
             {/* Não é <h1>: cada página já tem o seu, e dois h1 por tela
                 confundem a navegação por títulos do leitor de tela. */}
-            <span className="text-sm font-semibold">Entenda Gastos</span>
+            <span className="text-sm font-semibold">Entenda seus Gastos</span>
           </header>
 
           {/* Page content */}
@@ -41,12 +39,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
         {/* Mobile Bottom Navigation */}
         <BottomNav />
-
-        {/* Global Search (Cmd+K) */}
-        <GlobalSearch />
-        
-        {/* Onboarding Modal (gamification) */}
-        <OnboardingWelcomeModal />
       </div>
     </SidebarProvider>
   );

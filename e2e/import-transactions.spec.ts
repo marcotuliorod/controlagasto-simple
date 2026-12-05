@@ -221,12 +221,8 @@ test.describe('Importação de extrato', () => {
 
     /*
      * Validação é no cliente: nada sobe, nenhuma edge function é chamada.
-     *
-     * O filtro não é enfeite: o aviso do gamification ("Dica: comece pelo
-     * curso...") também é `role="alert"`, e ele aparece de forma diferente em
-     * desktop e mobile. `getByRole('alert')` sozinho ora casa com o aviso
-     * errado, ora viola o modo estrito por achar dois. Filtrar mantém a
-     * asserção acessível — o erro precisa ser anunciado — sem essa ambiguidade.
+     * Filtrar pelo texto mantém a asserção acessível (o erro precisa ser
+     * anunciado) sem depender de não haver outro alerta na tela.
      */
     await expect(
       page.getByRole('alert').filter({ hasText: /formato não suportado/i }),

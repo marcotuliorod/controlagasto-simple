@@ -13,7 +13,6 @@ import { ImportSummary } from "@/components/import/ImportSummary";
 import { useImportTransactions, ClassifiedTransaction, ColumnMapping } from "@/hooks/useImportTransactions";
 import { useAccounts } from "@/hooks/useAccounts";
 import { ArrowLeft, FileSpreadsheet, Loader2 } from "lucide-react";
-import { triggerCelebration } from "@/components/feedback/Celebration";
 
 const LAST_IMPORT_ACCOUNT_KEY = 'import-last-account-id';
 // Simplified bank info from API (without patterns regex)
@@ -137,7 +136,6 @@ export default function ImportTransactions() {
       fileType: getFileType(selectedFile) || 'csv'
     });
 
-    triggerCelebration("achievement");
     setTimeout(() => {
       navigate('/expenses');
     }, 1500);

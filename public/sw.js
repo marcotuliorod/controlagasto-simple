@@ -1,4 +1,4 @@
-// Custom Service Worker for Push Notifications with Workbox
+// Service worker do PWA: precache e cache de navegação (Workbox).
 import { precacheAndRoute } from 'workbox-precaching';
 import { registerRoute, NavigationRoute } from 'workbox-routing';
 import { NetworkFirst, CacheFirst } from 'workbox-strategies';
@@ -34,7 +34,7 @@ const SUPABASE_ORIGIN = (() => {
     return new URL(import.meta.env.VITE_SUPABASE_URL).origin;
   } catch {
     // Sem configuração válida não há o que cachear; as rotas abaixo nunca
-    // casam e o SW segue funcionando para precache e push.
+    // casam e o SW segue funcionando para o precache.
     console.warn('[Service Worker] VITE_SUPABASE_URL ausente ou inválida — cache do Supabase desativado');
     return null;
   }
@@ -106,90 +106,6 @@ const navigationRoute = new NavigationRoute(
 
 registerRoute(navigationRoute);
 
-// Listen for push events
-self.addEventListener('push', (event) => {
-  console.log('[Service Worker] Push received:', event);
-  
-  let notificationData = {
-    title: 'Alerta Financeiro',
-    body: 'Você tem uma nova notificação',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
-    data: {
-      url: '/'
-    }
-  };
-
-  if (event.data) {
-    try {
-      const parsed = event.data.json();
-      notificationData = {
-        title: parsed.title || notificationData.title,
-        body: parsed.body || notificationData.body,
-        icon: parsed.icon || notificationData.icon,
-        badge: parsed.badge || notificationData.badge,
-        data: {
-          url: (parsed.data && parsed.data.url) || parsed.url || '/',
-          ...(parsed.data || {}),
-        },
-        tag: parsed.tag || 'default',
-        requireInteraction: parsed.requireInteraction || false,
-      };
-    } catch (err) {
-      console.error('[Service Worker] Error parsing push data:', err);
-    }
-  }
-
-  const promiseChain = self.registration.showNotification(
-    notificationData.title,
-    notificationData
-  );
-
-  event.waitUntil(promiseChain);
-});
-
-// Listen for notification clicks
-self.addEventListener('notificationclick', (event) => {
-  console.log('[Service Worker] Notification click received:', event);
-  
-  event.notification.close();
-
-  const urlToOpen = new URL(
-    event.notification.data?.url || '/', 
-    self.location.origin
-  ).href;
-
-  const promiseChain = clients.matchAll({
-    type: 'window',
-    includeUncontrolled: true
-  })
-  .then((windowClients) => {
-    // Check if there's already a window open with this URL
-    for (let i = 0; i < windowClients.length; i++) {
-      const client = windowClients[i];
-      if (client.url === urlToOpen && 'focus' in client) {
-        return client.focus();
-      }
-    }
-    
-    // Check if there's any window open that we can navigate
-    if (windowClients.length > 0) {
-      const client = windowClients[0];
-      if ('navigate' in client && 'focus' in client) {
-        client.navigate(urlToOpen);
-        return client.focus();
-      }
-    }
-    
-    // If no window is open, open a new one
-    if (clients.openWindow) {
-      return clients.openWindow(urlToOpen);
-    }
-  });
-
-  event.waitUntil(promiseChain);
-});
-
 // Installation event
 self.addEventListener('install', (event) => {
   console.log('[Service Worker] 📥 Install event');
@@ -202,4 +118,4 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
 
-console.log('[Service Worker] ✅ Custom SW with push notifications and Workbox loaded');
+console.log('[Service Worker] ✅ SW com Workbox carregado');

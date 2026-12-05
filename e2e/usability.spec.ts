@@ -46,12 +46,10 @@ test.describe('Usabilidade e acessibilidade', () => {
   test.use({ storageState: 'artifacts/e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    // Dicas de primeira visita e o card de instalar o PWA ficam por cima do
-    // conteúdo; não são o objeto destes testes.
+    // O card de instalar o PWA fica por cima do conteúdo; não é o objeto
+    // destes testes.
     await page.addInitScript(() => {
       localStorage.setItem('pwa-install-dismissed', new Date().toISOString());
-      localStorage.setItem('tip-seen-reports-total-card', 'true');
-      localStorage.setItem('tip-seen-dashboard-goal-card', 'true');
     });
   });
 
@@ -106,7 +104,7 @@ test.describe('Usabilidade e acessibilidade', () => {
     }
   });
 
-  for (const rota of ['/dashboard', '/expenses', '/accounts', '/chat', '/reports', '/notification-settings']) {
+  for (const rota of ['/dashboard', '/expenses', '/accounts', '/chat', '/reports', '/settings']) {
     test(`${rota}: todo botão tem nome acessível e há um só h1`, async ({ page }) => {
       await page.goto(rota);
       await waitForPageLoad(page);

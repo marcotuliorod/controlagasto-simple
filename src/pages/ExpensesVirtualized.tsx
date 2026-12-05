@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -26,8 +26,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Search, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useExpensesRealtime } from "@/hooks/useExpensesRealtime";
-import { AdvancedFilters, type FilterValues } from "@/components/AdvancedFilters";
 import { formatBRL } from "@/lib/currencyUtils";
 import { formatDateBR, formatPaymentMethod } from "@/lib/formatters";
 
@@ -41,13 +39,6 @@ export default function ExpensesVirtualized() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [advancedFilters, setAdvancedFilters] = useState<FilterValues>({
-    categories: [],
-    tags: [],
-    minAmount: "",
-    maxAmount: "",
-    paymentMethods: [],
-  });
 
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
@@ -67,7 +58,7 @@ export default function ExpensesVirtualized() {
   });
 
   const { data: expenses = [], isLoading } = useQuery({
-    queryKey: ["expenses", searchQuery, selectedCategory, selectedPayment, dateFrom, dateTo, advancedFilters],
+    queryKey: ["expenses", searchQuery, selectedCategory, selectedPayment, dateFrom, dateTo],
     queryFn: async () => {
       const { data: { user } } = await getSessionUser();
       if (!user) throw new Error("Não autenticado");
@@ -86,27 +77,6 @@ export default function ExpensesVirtualized() {
         query = query.eq("payment_method", selectedPayment);
       }
       
-      // Advanced filters
-      if (advancedFilters.categories.length > 0) {
-        query = query.in("category_id", advancedFilters.categories);
-      }
-      
-      if (advancedFilters.tags.length > 0) {
-        query = query.overlaps("tags", advancedFilters.tags);
-      }
-      
-      if (advancedFilters.minAmount) {
-        query = query.gte("amount", parseFloat(advancedFilters.minAmount));
-      }
-      
-      if (advancedFilters.maxAmount) {
-        query = query.lte("amount", parseFloat(advancedFilters.maxAmount));
-      }
-      
-      if (advancedFilters.paymentMethods.length > 0) {
-        query = query.in("payment_method", advancedFilters.paymentMethods);
-      }
-
       if (dateFrom) {
         query = query.gte("date", dateFrom);
       }
@@ -137,16 +107,6 @@ export default function ExpensesVirtualized() {
     overscan: 5, // Render 5 extra items for smooth scrolling
   });
 
-  // ✅ Hook centralizado para Realtime
-  const invalidateExpenses = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ["expenses"] });
-  }, [queryClient]);
-
-  useExpensesRealtime({
-    channelName: 'expenses-list-virtualized',
-    onUpdate: invalidateExpenses,
-  });
-
   const handleDelete = async () => {
     if (!deleteId) return;
 
@@ -175,13 +135,7 @@ export default function ExpensesVirtualized() {
         <h1 className="text-3xl font-bold">Minhas Despesas</h1>
 
         <Card className="p-6 space-y-4">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold">Filtros</h2>
-            <AdvancedFilters 
-              currentFilters={advancedFilters}
-              onApply={setAdvancedFilters}
-            />
-          </div>
+          <h2 className="text-lg font-semibold">Filtros</h2>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="relative">
