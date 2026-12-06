@@ -537,6 +537,7 @@ For deeper dives into specific features, see:
 - [Orçamentos de performance](docs/perf/README.md) - limites de bundle, Web Vitals e latência
 - [Design System](docs/design-system.md) - padrão iOS: tokens, componentes `src/components/ios`, regras do vidro
 - [Segurança](docs/seguranca.md) - controles em vigor, rotina semanal/mensal e achados aceitos
+- [E-mails](docs/emails.md) - templates de autenticação em pt-BR, SMTP do Resend e como aplicar em produção
 - [Guia de linguagem](docs/guia-de-linguagem.md) - voz, padrões de toast/erro/vazio, glossário e limites da educadora
 - [Task Criticality Policy](docs/WORKFLOW.md) - how to scope effort/review by task risk
 - [Revisão de coerência e coesão](docs/revisao-coerencia-coesao.md) - o que foi unificado em 12/2026 e o que ficou pendente
